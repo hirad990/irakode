@@ -239,7 +239,13 @@ export default function App() {
   const [repoError, setRepoError] = useState("");
   const [repoSearch, setRepoSearch] = useState("");
   const [starredRepos, setStarredRepos] = useState([]);
-  const [selectedRepository, setSelectedRepository] = useState(null);
+  const [selectedRepository, setSelectedRepository] = useState(() => {
+    const hash = window.location.hash.replace(/^#/, "");
+    if (!hash.startsWith("repo/")) return null;
+    const parts = hash.slice(5).split("/");
+    return parts.length === 2 ? { owner: decodeURIComponent(parts[0]), name: decodeURIComponent(parts[1]) } : null;
+  });
+  const initialRepositoryLoaded = useRef("");
   const [repositoryDetail, setRepositoryDetail] = useState(null);
   const [repositoryBranches, setRepositoryBranches] = useState([]);
   const [repositoryFiles, setRepositoryFiles] = useState([]);
@@ -428,6 +434,8 @@ export default function App() {
     setMobileSidebar(false);
     setCommandOpen(false);
     setSelectedRepository(null);
+    setRepositoryDetail(null);
+    initialRepositoryLoaded.current = "";
     window.location.hash = id;
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -506,6 +514,15 @@ export default function App() {
       setRepoError(error.message);
     }
   };
+
+  useEffect(() => {
+    const owner = selectedRepository?.owner;
+    const name = selectedRepository?.name;
+    const key = owner && name ? owner + "/" + name : "";
+    if (!user || view !== "repository-detail" || !key || repositoryBusy || repositoryDetail || initialRepositoryLoaded.current === key) return;
+    initialRepositoryLoaded.current = key;
+    openRepository(selectedRepository);
+  }, [user?.$id, view, selectedRepository?.owner, selectedRepository?.name]);
 
   const createRepository = async (event) => {
     event.preventDefault();

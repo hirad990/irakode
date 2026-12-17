@@ -29,8 +29,6 @@ jobs:
 
       - name: ساخت نسخهٔ مخصوص GitHub Pages
         run: npm run build
-        env:
-          GITHUB_ACTIONS: "true"
 
       - name: تنظیم GitHub Pages
         uses: actions/configure-pages@v5

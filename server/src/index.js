@@ -146,6 +146,45 @@ app.get("/api/git/repos/:owner/:repo/contents", auth, async (req, res, next) => 
   } catch (error) { next(error); }
 });
 
+app.post("/api/git/repos/:owner/:repo/files", auth, async (req, res, next) => {
+  try {
+    const { owner, repo } = repositoryParams(req);
+    const input = z.object({
+      path: z.string().trim().min(1).max(500),
+      message: z.string().trim().min(1).max(180),
+      content: z.string().max(120000),
+      branch: z.string().trim().min(1).max(100),
+      sha: z.string().max(80).optional()
+    }).parse(req.body);
+    const filePath = input.path.replace(/^\\/+/, "");
+    if (filePath.split("/").some((part) => !part || part === "." || part === "..")) {
+      return res.status(400).json({ error: "INVALID_PATH", message: "مسیر فایل معتبر نیست." });
+    }
+    const encoded = Buffer.from(input.content, "utf8").toString("base64");
+    const result = await repositoryRequest(req.user, owner, repo,
+      "/contents/" + filePath.split("/").map(encodeURIComponent).join("/"), {
+        method: input.sha ? "PUT" : "POST",
+        body: { message: input.message, content: encoded, branch: input.branch, ...(input.sha ? { sha: input.sha } : {}) }
+      });
+    res.json({ result });
+  } catch (error) { next(error); }
+});
+
+app.post("/api/git/repos/:owner/:repo/branches", auth, async (req, res, next) => {
+  try {
+    const { owner, repo } = repositoryParams(req);
+    const input = z.object({
+      branchName: z.string().trim().min(1).max(100).regex(/^[A-Za-z0-9._/-]+$/),
+      oldBranchName: z.string().trim().min(1).max(100).default("main")
+    }).parse(req.body);
+    const branch = await repositoryRequest(req.user, owner, repo, "/branches", {
+      method: "POST",
+      body: { new_branch_name: input.branchName, old_branch_name: input.oldBranchName }
+    });
+    res.status(201).json({ branch });
+  } catch (error) { next(error); }
+});
+
 app.get("/api/git/repos/:owner/:repo/issues", auth, async (req, res, next) => {
   try {
     const { owner, repo } = repositoryParams(req);
@@ -167,6 +206,23 @@ app.post("/api/git/repos/:owner/:repo/issues", auth, async (req, res, next) => {
       body: input
     });
     res.status(201).json({ issue });
+  } catch (error) { next(error); }
+});
+
+app.post("/api/git/repos/:owner/:repo/pulls", auth, async (req, res, next) => {
+  try {
+    const { owner, repo } = repositoryParams(req);
+    const input = z.object({
+      title: z.string().trim().min(1).max(255),
+      head: z.string().trim().min(1).max(100),
+      base: z.string().trim().min(1).max(100),
+      body: z.string().max(20000).optional().default("")
+    }).parse(req.body);
+    if (input.head === input.base) {
+      return res.status(400).json({ error: "INVALID_BRANCHES", message: "شاخهٔ مبدأ و مقصد باید متفاوت باشند." });
+    }
+    const pull = await repositoryRequest(req.user, owner, repo, "/pulls", { method: "POST", body: input });
+    res.status(201).json({ pull });
   } catch (error) { next(error); }
 });
 

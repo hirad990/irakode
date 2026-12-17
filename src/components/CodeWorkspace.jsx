@@ -1,5 +1,8 @@
 import { useMemo, useRef } from "react";
-import Editor from "@monaco-editor/react";
+import Editor, { loader } from "@monaco-editor/react";
+import * as monaco from "monaco-editor";
+
+loader.config({ monaco });
 import { Code2, Download, FileCode2, Upload } from "lucide-react";
 
 const LANGUAGES = [
@@ -40,6 +43,7 @@ const snippets = {
 };
 
 function configureCompletions(monaco) {
+  try { monaco.languages.register({ id: "c" }); } catch {}
   Object.entries(snippets).forEach(([language, items]) => {
     monaco.languages.registerCompletionItemProvider(language, {
       provideCompletionItems: () => ({
@@ -49,7 +53,6 @@ function configureCompletions(monaco) {
           insertText: item.insertText,
           insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
           documentation: "قطعه‌کد آمادهٔ IRAKODE",
-          range: undefined,
           sortText: String(index).padStart(2, "0")
         }))
       })

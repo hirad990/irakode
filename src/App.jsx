@@ -718,33 +718,47 @@ export default function App() {
 
   const renderChallenges = () => (
     <>
-      <PageHeader eyebrow="تمرین و سنجش مهارت" title="چالش‌های برنامه‌نویسی" description="مسئله را بخوان، راه‌حل خودت را بنویس و پاسخ را در حساب ایراکد ذخیره کن." />
+      <PageHeader eyebrow="تمرین و سنجش مهارت" title="چالش‌های برنامه‌نویسی" description="از میان ۲۰۰ مسئله انتخاب کن، فایل منبع را وارد کن یا در ویرایشگر چندزبانه کدنویسی کن." actions={<button className="button button-primary" onClick={() => setPublishDialog(true)}><Plus size={16}/> انتشار تمرین یا آموزش</button>} />
+      <div className="challenge-stats-strip"><span><Trophy size={17}/><b>۲۰۰</b> تمرین آماده</span><span><Code2 size={17}/> پنج زبان برنامه‌نویسی</span><span><Layers3 size={17}/> Git محلی و تاریخچهٔ Commit</span></div>
       <div className="challenge-layout">
         <section className="surface-card challenge-list-card">
-          <div className="card-heading"><div><span className="eyebrow">بانک تمرین</span><h3>انتخاب تمرین</h3></div><Trophy size={19} /></div>
-          <div className="filter-chips">{["همه", "رشته‌ها", "آرایه‌ها", "الگوریتم"].map((item) => <button key={item} className={challengeFilter === item ? "filter-chip active" : "filter-chip"} onClick={() => setChallengeFilter(item)}>{item}</button>)}</div>
+          <div className="card-heading"><div><span className="eyebrow">بانک تمرین</span><h3>انتخاب تمرین</h3></div><Trophy size={19}/></div>
+          <div className="filter-chips">{Array.from(new Set([...CHALLENGE_TOPICS, "منتشرشده"])).map((item) => <button key={item} className={challengeFilter === item ? "filter-chip active" : "filter-chip"} onClick={() => setChallengeFilter(item)}>{item}</button>)}</div>
           <div className="challenge-list">
-            {filteredChallenges.map((item) => <button key={item.id} className={"challenge-list-item" + (selectedChallenge === item.id ? " selected" : "")} onClick={() => { setSelectedChallenge(item.id); setChallengeCode(item.starter); }}>
-              <span className="challenge-list-icon"><Code2 size={17} /></span><span className="challenge-list-text"><strong>{item.title}</strong><small>{item.language} · {item.time}</small></span><span className={"level-tag level-" + (item.level === "آسان" ? "easy" : item.level === "متوسط" ? "medium" : "hard")}>{item.level}</span>
+            {filteredChallenges.map((item) => <button key={item.id} className={"challenge-list-item" + (selectedChallenge === item.id ? " selected" : "")} onClick={() => {
+              setSelectedChallenge(item.id);
+              setChallengeCode(item.starter || "");
+              setEditorLanguage(item.language || "Python");
+              setEditorFileName("main" + ({Python:".py",Java:".java",C:".c","C++":".cpp",JavaScript:".js"}[item.language] || ".txt"));
+            }}>
+              <span className="challenge-list-icon"><Code2 size={17}/></span><span className="challenge-list-text"><strong>{item.title}</strong><small>{item.language} · {item.time}</small></span><span className={"level-tag level-" + (item.level === "آسان" ? "easy" : item.level === "متوسط" ? "medium" : "hard")}>{item.level}</span>
             </button>)}
           </div>
+          <div className="challenge-bank-foot">{challengeItems.length.toLocaleString("fa-IR")} تمرین در دسترس</div>
         </section>
         <section className="surface-card challenge-workspace">
           <div className="challenge-workspace-head"><div><span className="eyebrow">{currentChallenge.language} · {currentChallenge.topic}</span><h2>{currentChallenge.title}</h2></div><span className="level-tag level-medium">{currentChallenge.level}</span></div>
           <p className="challenge-description">{currentChallenge.description}</p>
-          <div className="problem-box"><strong>صورت مسئله</strong><p>{currentChallenge.prompt}</p><pre>{currentChallenge.example}</pre></div>
+          <div className="problem-box"><strong>صورت مسئله</strong><p>{currentChallenge.prompt}</p>{currentChallenge.example && <pre>{currentChallenge.example}</pre>}</div>
           <form onSubmit={submitChallenge} className="answer-form">
-            <div className="editor-label"><span><FileCode2 size={15} /> محیط نوشتن پاسخ</span><span>{currentChallenge.language}</span></div>
-            <textarea className="code-editor" dir="ltr" spellCheck="false" value={challengeCode} onChange={(event) => setChallengeCode(event.target.value)} aria-label="کد پاسخ تمرین" />
-            <div className="answer-actions"><span>ارسال در دیتابیس حساب تو ذخیره می‌شود؛ داوری خودکار هنوز متصل نیست.</span><button className="button button-primary" type="submit" disabled={challengeBusy}>{challengeBusy ? <LoaderCircle size={15} className="spin" /> : <Check size={15} />} ثبت پاسخ</button></div>
+            <div className="ide-section-title"><div><FileCode2 size={16}/><strong>محیط برنامه‌نویسی</strong></div><span>Monaco Editor</span></div>
+            <CodeWorkspace value={challengeCode} onChange={setChallengeCode} language={editorLanguage} onLanguageChange={setEditorLanguage} fileName={editorFileName} onFileNameChange={setEditorFileName} onFileLoaded={(text, name) => { setChallengeCode(text); setEditorFileName(name); }} />
+            <div className="answer-actions"><span>کد و فایل منبع در حساب ابری ذخیره می‌شود. اجرای ایزوله و داوری درصدی هنوز به Runner متصل نشده است.</span><button className="button button-primary" type="submit" disabled={challengeBusy}>{challengeBusy ? <LoaderCircle size={15} className="spin"/> : <Check size={15}/>} ذخیرهٔ پاسخ</button></div>
           </form>
+          <section className="git-commit-panel">
+            <div className="git-panel-heading"><span><GitHub size={16}/><b>Git محلی</b></span><small>Repository روی همین مرورگر</small></div>
+            <div className="git-commit-form"><input value={gitMessage} onChange={(event)=>setGitMessage(event.target.value)} placeholder="پیام Commit" maxLength={180}/><button type="button" className="button button-secondary" onClick={commitToGit} disabled={gitBusy || !challengeCode.trim() || !gitMessage.trim()}>{gitBusy ? <LoaderCircle size={15} className="spin"/> : <CheckCircle2 size={15}/>} ثبت Commit</button></div>
+            <p className="git-local-note">Commitها در فضای ذخیره‌سازی محلی مرورگر نگه‌داری می‌شوند. Push/Pull با GitHub تا زمان اتصال OAuth و سرویس واسط امن فعال نیست.</p>
+            {gitHistory.length > 0 && <div className="git-history-list"><strong>تاریخچهٔ آخرین Commitها</strong>{gitHistory.slice(0,5).map((entry)=><div key={entry.oid}><code>{entry.oid.slice(0,7)}</code><span>{entry.message}</span><time>{formatDate(entry.date)}</time></div>)}</div>}
+          </section>
+          <div className="judge-status-panel"><ShieldCheck size={17}/><div><b>وضعیت داوری</b><span>برای نمایش درصد واقعی، کد باید در sandbox ایزوله با تست‌های مخفی اجرا شود. این نسخه نتیجهٔ ساختگی تولید نمی‌کند.</span></div><span className="status-unavailable">Runner موردنیاز</span></div>
           <div className="submission-history"><div className="subsection-title"><strong>ارسال‌های قبلی این تمرین</strong><span>{submissions.filter((item) => item.challengeId === currentChallenge.id).length.toLocaleString("fa-IR")} ارسال</span></div>
-            {submissions.filter((item) => item.challengeId === currentChallenge.id).slice(0, 5).map((item) => <div className="submission-row" key={item.$id}><span><CheckCircle2 size={15} /> ذخیره‌شده</span><small>{formatDate(item.$createdAt)}</small><button className="text-button" onClick={() => setChallengeCode(item.code)}>بازگردانی کد</button></div>)}
-            {!submissions.some((item) => item.challengeId === currentChallenge.id) && <p className="muted-small">هنوز پاسخی برای این تمرین ثبت نکرده‌ای.</p>}
+            {submissions.filter((item) => item.challengeId === currentChallenge.id).slice(0,5).map((item)=><div className="submission-row" key={item.$id}><span><CheckCircle2 size={15}/> ذخیره‌شده</span><small>{formatDate(item.$createdAt)}</small><button className="text-button" onClick={()=>setChallengeCode(item.code)}>بازگردانی کد</button></div>)}
+            {!submissions.some((item)=>item.challengeId===currentChallenge.id) && <p className="muted-small">هنوز پاسخی برای این تمرین ثبت نکرده‌ای.</p>}
           </div>
         </section>
       </div>
-      <div className="local-notice"><InfoIcon /><span>تمرین‌ها در این مرحله از بانک ثابت رابط کاربری خوانده می‌شوند؛ پاسخ‌ها به حساب کاربری تو متصل‌اند.</span></div>
+      <div className="local-notice"><InfoIcon/><span>۲۰۰ تمرین پایه همراه برنامه منتشر شده‌اند؛ محتوای تازهٔ جامعه از Appwrite بارگذاری می‌شود. درصد قبولی تا راه‌اندازی Runner امن نمایش داده نمی‌شود.</span></div>
     </>
   );
 

@@ -969,6 +969,23 @@ export default function App() {
         </div>
       </div>}
 
+      {publishDialog && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setPublishDialog(false); }}>
+        <div className="form-dialog publish-dialog" role="dialog" aria-modal="true" aria-labelledby="publish-dialog-title">
+          <div className="dialog-heading"><div><span className="eyebrow">انتشار عمومی</span><h2 id="publish-dialog-title">محتوای تازه</h2></div><button className="icon-action" onClick={() => setPublishDialog(false)} aria-label="بستن"><X size={18}/></button></div>
+          <form className="dialog-form" onSubmit={publishContent}>
+            <label>نوع محتوا<select value={publishForm.contentType} onChange={(event)=>setPublishForm((current)=>({...current,contentType:event.target.value}))}><option value="challenge">تمرین برنامه‌نویسی</option><option value="tutorial">آموزش</option></select></label>
+            <label>عنوان<input required value={publishForm.title} onChange={(event)=>setPublishForm((current)=>({...current,title:event.target.value}))} maxLength={160} placeholder="عنوان واضح و کوتاه"/></label>
+            <label>خلاصه<input required value={publishForm.summary} onChange={(event)=>setPublishForm((current)=>({...current,summary:event.target.value}))} maxLength={2000} placeholder="این محتوا چه چیزی یاد می‌دهد یا چه مسئله‌ای دارد؟"/></label>
+            <label>متن کامل / صورت مسئله<textarea required rows={7} value={publishForm.body} onChange={(event)=>setPublishForm((current)=>({...current,body:event.target.value}))} maxLength={50000} placeholder="متن آموزش یا صورت دقیق تمرین را بنویس…"/></label>
+            {publishForm.contentType === "challenge" && <>
+              <div className="publish-two-fields"><label>زبان<select value={publishForm.language} onChange={(event)=>setPublishForm((current)=>({...current,language:event.target.value}))}>{["Python","Java","C","C++","JavaScript"].map((item)=><option key={item}>{item}</option>)}</select></label><label>سطح<select value={publishForm.difficulty} onChange={(event)=>setPublishForm((current)=>({...current,difficulty:event.target.value}))}>{["آسان","متوسط","پیشرفته"].map((item)=><option key={item}>{item}</option>)}</select></label></div>
+              <label>کد اولیه <span className="optional-label">اختیاری</span><textarea rows={5} dir="ltr" value={publishForm.starterCode} onChange={(event)=>setPublishForm((current)=>({...current,starterCode:event.target.value}))} placeholder="// starter code"/></label>
+            </>}
+            <div className="dialog-note"><ShieldCheck size={15}/> این محتوا عمومی است و همه می‌توانند آن را بخوانند؛ ویرایش و حذف فقط برای نویسنده مجاز است. از انتشار اطلاعات شخصی یا کلیدهای دسترسی خودداری کن.</div>
+            <div className="dialog-actions"><button type="button" className="button button-secondary" onClick={()=>setPublishDialog(false)}>انصراف</button><button className="button button-primary" type="submit" disabled={publishBusy}>{publishBusy?<LoaderCircle size={15} className="spin"/>:<Plus size={15}/>} انتشار عمومی</button></div>
+          </form>
+        </div>
+      </div>}
       {toast && <div className="toast"><CheckCircle2 size={16} />{toast}</div>}
     </div>
   );

@@ -257,6 +257,17 @@ export default function App() {
   const [issueDialog, setIssueDialog] = useState(false);
   const [issueForm, setIssueForm] = useState({ title: "", body: "" });
   const [issueBusy, setIssueBusy] = useState(false);
+  const [fileDialog, setFileDialog] = useState(false);
+  const [fileBusy, setFileBusy] = useState(false);
+  const [fileForm, setFileForm] = useState({ path: "", content: "", message: "Update file", sha: "" });
+  const [fileEditorName, setFileEditorName] = useState("main.py");
+  const [fileEditorLanguage, setFileEditorLanguage] = useState("Python");
+  const [branchDialog, setBranchDialog] = useState(false);
+  const [branchBusy, setBranchBusy] = useState(false);
+  const [branchForm, setBranchForm] = useState({ branchName: "", oldBranchName: "main" });
+  const [pullDialog, setPullDialog] = useState(false);
+  const [pullBusy, setPullBusy] = useState(false);
+  const [pullForm, setPullForm] = useState({ title: "", head: "", base: "main", body: "" });
   const [challengeFilter, setChallengeFilter] = useState("همه");
   const [selectedChallenge, setSelectedChallenge] = useState(CHALLENGES[0].id);
   const [challengeCode, setChallengeCode] = useState(CHALLENGES[0].starter);
@@ -344,6 +355,9 @@ export default function App() {
         setCommandOpen(false);
         setRepoDialog(false);
         setIssueDialog(false);
+        setFileDialog(false);
+        setBranchDialog(false);
+        setPullDialog(false);
         setMobileSidebar(false);
       }
     };
@@ -609,6 +623,81 @@ export default function App() {
       setRepoError(error.message);
     } finally {
       setIssueBusy(false);
+    }
+  };
+
+  const beginCreateRepositoryFile = () => {
+    setFileForm({ path: "", content: "", message: "Add new file", sha: "" });
+    setFileEditorName("main.py");
+    setFileEditorLanguage("Python");
+    setFileDialog(true);
+  };
+
+  const beginEditRepositoryFile = (file) => {
+    const path = file.path || file.name || "main.txt";
+    const extension = path.split(".").pop().toLowerCase();
+    const languages = { py: "Python", java: "Java", c: "C", h: "C", cc: "C++", cpp: "C++", hpp: "C++", js: "JavaScript", mjs: "JavaScript" };
+    setFileForm({ path, content: file.text || "", message: "Update " + path, sha: file.sha || "" });
+    setFileEditorName(path.split("/").pop());
+    setFileEditorLanguage(languages[extension] || "Python");
+    setFileDialog(true);
+  };
+
+  const saveRepositoryFile = async (event) => {
+    event.preventDefault();
+    if (!selectedRepository) return;
+    setFileBusy(true);
+    setRepoError("");
+    try {
+      await platformApi.saveRepositoryFile(selectedRepository.owner, selectedRepository.name, {
+        ...fileForm,
+        branch: repositoryBranch,
+        sha: fileForm.sha || undefined
+      });
+      setFileDialog(false);
+      await changeRepositoryTab("code");
+      const history = await platformApi.getCommits(selectedRepository.owner, selectedRepository.name, repositoryBranch);
+      setRepositoryCommits(history.commits || []);
+      setToast("تغییر فایل با Commit جدید ذخیره شد.");
+    } catch (error) {
+      setRepoError(error.message);
+    } finally {
+      setFileBusy(false);
+    }
+  };
+
+  const createRepositoryBranch = async (event) => {
+    event.preventDefault();
+    if (!selectedRepository) return;
+    setBranchBusy(true);
+    try {
+      await platformApi.createBranch(selectedRepository.owner, selectedRepository.name, branchForm);
+      setBranchDialog(false);
+      setBranchForm({ branchName: "", oldBranchName: repositoryBranch });
+      const result = await platformApi.getBranches(selectedRepository.owner, selectedRepository.name);
+      setRepositoryBranches(result.branches || []);
+      setToast("شاخهٔ جدید ساخته شد.");
+    } catch (error) {
+      setRepoError(error.message);
+    } finally {
+      setBranchBusy(false);
+    }
+  };
+
+  const createRepositoryPullRequest = async (event) => {
+    event.preventDefault();
+    if (!selectedRepository) return;
+    setPullBusy(true);
+    try {
+      await platformApi.createPullRequest(selectedRepository.owner, selectedRepository.name, pullForm);
+      setPullDialog(false);
+      setPullForm({ title: "", head: "", base: repositoryBranch, body: "" });
+      await changeRepositoryTab("pulls");
+      setToast("Pull Request ثبت شد.");
+    } catch (error) {
+      setRepoError(error.message);
+    } finally {
+      setPullBusy(false);
     }
   };
 

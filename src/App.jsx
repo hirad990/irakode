@@ -1,13 +1,20 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-  Activity, ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUpLeft, Bell,
-  BookOpen, Braces, Check, CheckCircle2, ChevronDown, ChevronLeft,
-  CircleHelp, Clock3, Code2, Copy, ExternalLink, FileCode2, FileJson,
-  Filter, FolderGit2, Github, GraduationCap, Hash, House, Info,
-  LayoutDashboard, Lightbulb, Link2, Menu, MessageSquare, Moon, Plus,
-  RefreshCw, Search, Send, Settings2, ShieldCheck, Sparkles, Star,
-  Sun, Terminal, Trash2, Trophy, Users, Wrench, X, Zap
+  Activity, ArrowLeft, ArrowUpLeft, Bell, BookOpen, Braces, Check,
+  CheckCircle2, ChevronDown, ChevronLeft, CircleHelp, Clock3, Code2,
+  Copy, ExternalLink, FileCode2, FileJson, Filter, FolderGit2, Github,
+  Globe, GraduationCap, Hash, LayoutDashboard, Link2, LoaderCircle,
+  LogOut, Lock, Mail, Menu, MessageSquare, Moon, Plus, RefreshCw,
+  Search, Send, ShieldCheck, Sparkles, Star, Sun, Terminal, Trophy,
+  UserRound, Users, Wrench, X, Zap
 } from "lucide-react";
+import {
+  account, ID, TABLES
+} from "./lib/appwrite";
+import {
+  createCommunityPost, createOwnedRow, deleteCommunityPost, deleteOwnedRow,
+  isOwnedBy, listOwnedRows, loadWorkspace, saveLearningProgress, saveProfile
+} from "./lib/cloud";
 
 const NAV = [
   { id: "dashboard", label: "نمای کلی", icon: LayoutDashboard, group: "فضای کار" },
@@ -16,11 +23,11 @@ const NAV = [
   { id: "learning", label: "مسیرهای یادگیری", icon: GraduationCap, group: "یادگیری" },
   { id: "toolbox", label: "جعبه‌ابزار توسعه", icon: Wrench, group: "ابزارها" },
   { id: "community", label: "جامعه", icon: Users, group: "ارتباط" },
-  { id: "profile", label: "پروفایل من", icon: Settings2, group: "حساب کاربری" }
+  { id: "profile", label: "پروفایل من", icon: UserRound, group: "حساب کاربری" }
 ];
 
 const CHALLENGES = [
-  { id: "string-count", title: "شمارش واژه‌ها", level: "آسان", time: "۱۵ دقیقه", language: "Python", topic: "رشته‌ها", description: "تابعی بنویس که یک متن دریافت کند و تعداد تکرار هر واژه را برگرداند.", prompt: "تابع word_count(text) را پیاده‌سازی کن. خروجی باید یک دیکشنری باشد که کلیدهای آن واژه‌ها و مقدارها تعداد تکرار هر واژه است. تفاوت حروف بزرگ و کوچک را نادیده بگیر.", example: "ورودی: \"Code code is fun\"\nخروجی: {\"code\": 2, \"is\": 1, \"fun\": 1}", starter: "def word_count(text):\n    # کد خودت را اینجا بنویس\n    pass" },
+  { id: "string-count", title: "شمارش واژه‌ها", level: "آسان", time: "۱۵ دقیقه", language: "Python", topic: "رشته‌ها", description: "تابعی بنویس که تعداد تکرار هر واژه را در یک متن محاسبه کند.", prompt: "تابع word_count(text) را پیاده‌سازی کن. خروجی باید یک دیکشنری باشد که کلیدهای آن واژه‌ها و مقدارها تعداد تکرار هر واژه است. تفاوت حروف بزرگ و کوچک را نادیده بگیر.", example: "ورودی: \"Code code is fun\"\nخروجی: {\"code\": 2, \"is\": 1, \"fun\": 1}", starter: "def word_count(text):\n    # کد خودت را اینجا بنویس\n    pass" },
   { id: "array-rotate", title: "چرخش آرایه", level: "متوسط", time: "۲۵ دقیقه", language: "JavaScript", topic: "آرایه‌ها", description: "عناصر یک آرایه را به اندازهٔ مشخص به سمت راست بچرخان.", prompt: "تابع rotateRight(items, steps) را بنویس. آرایه باید steps خانه به سمت راست بچرخد. ورودی خالی باید بدون خطا مدیریت شود.", example: "ورودی: [1, 2, 3, 4, 5] و steps=2\nخروجی: [4, 5, 1, 2, 3]", starter: "function rotateRight(items, steps) {\n  // کد خودت را اینجا بنویس\n}" },
   { id: "palindrome", title: "تشخیص متن وارونه‌خوان", level: "آسان", time: "۱۰ دقیقه", language: "Python", topic: "رشته‌ها", description: "بررسی کن آیا یک عبارت از دو سمت یکسان خوانده می‌شود یا نه.", prompt: "تابع is_palindrome(value) را بنویس. فاصله‌ها و بزرگی یا کوچکی حروف نباید در نتیجه اثر بگذارند.", example: "ورودی: \"Never odd or even\"\nخروجی: True", starter: "def is_palindrome(value):\n    # کد خودت را اینجا بنویس\n    pass" },
   { id: "unique-values", title: "حذف تکراری‌ها", level: "متوسط", time: "۲۰ دقیقه", language: "JavaScript", topic: "آرایه‌ها", description: "یک آرایه بساز که ترتیب اولین حضور عناصر را حفظ کند.", prompt: "تابع unique(items) را پیاده‌سازی کن. از حذف تکراری‌ها مطمئن شو و ترتیب اولین حضور هر عنصر را نگه دار.", example: "ورودی: [3, 1, 3, 2, 1]\nخروجی: [3, 1, 2]", starter: "function unique(items) {\n  // کد خودت را اینجا بنویس\n}" },
@@ -38,71 +45,28 @@ const TOOLS = [
   { id: "base64", label: "رمزگذاری Base64", icon: Braces, hint: "متن فارسی و انگلیسی را به Base64 تبدیل کن یا برعکس." },
   { id: "url", label: "کدگذاری نشانی", icon: Link2, hint: "متن یا نشانی را Encode یا Decode کن." },
   { id: "uuid", label: "ساخت شناسهٔ یکتا", icon: Hash, hint: "یک شناسهٔ تصادفی استاندارد بساز." },
-  { id: "contrast", label: "بررسی کنتراست رنگ", icon: Activity, hint: "نسبت کنتراست دو رنگ را برای خوانایی بررسی کن." }
+  { id: "contrast", label: "بررسی کنتراست رنگ", icon: Filter, hint: "نسبت کنتراست دو رنگ را برای خوانایی بررسی کن." }
 ];
 
-const STORAGE = {
-  profile: "irakode.profile.v2",
-  projects: "irakode.projects.v2",
-  submissions: "irakode.submissions.v2",
-  progress: "irakode.progress.v2",
-  posts: "irakode.posts.v2",
-  theme: "irakode.theme.v2"
-};
+const EMPTY_WORKSPACE = { profile: null, projects: [], submissions: [], progress: [], posts: [] };
 
-function readStored(key, fallback) {
+function errorMessage(error) {
+  const code = error?.code;
+  const message = String(error?.message || "");
+  if (code === 401 || message.toLowerCase().includes("invalid credentials")) return "ایمیل یا رمز عبور درست نیست.";
+  if (code === 409 || message.toLowerCase().includes("already exists")) return "این ایمیل قبلاً ثبت شده است.";
+  if (code === 429) return "درخواست‌های زیادی ارسال شده؛ چند لحظه بعد دوباره تلاش کن.";
+  if (code === 400 && message.toLowerCase().includes("password")) return "رمز عبور باید حداقل ۸ نویسه داشته باشد.";
+  if (code === 503 || code === 500) return "سرویس موقتاً در دسترس نیست. کمی بعد دوباره تلاش کن.";
+  return message || "عملیات انجام نشد. اتصال و تنظیمات Appwrite را بررسی کن.";
+}
+
+function formatDate(value) {
   try {
-    const raw = window.localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : fallback;
+    return new Intl.DateTimeFormat("fa-IR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
   } catch {
-    return fallback;
+    return "زمان نامشخص";
   }
-}
-
-function useStoredState(key, fallback) {
-  const [value, setValue] = useState(() => readStored(key, fallback));
-  useEffect(() => {
-    try { window.localStorage.setItem(key, JSON.stringify(value)); } catch {}
-  }, [key, value]);
-  return [value, setValue];
-}
-
-function makeId() {
-  return window.crypto && window.crypto.randomUUID
-    ? window.crypto.randomUUID()
-    : "local-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
-}
-
-function safeRepoFromUrl(value) {
-  try {
-    const url = new URL(value.trim());
-    if (url.hostname.toLowerCase() !== "github.com") return null;
-    const parts = url.pathname.split("/").filter(Boolean);
-    if (parts.length < 2) return null;
-    return {
-      owner: parts[0],
-      name: parts[1].replace(/\.git$/i, ""),
-      url: "https://github.com/" + parts[0] + "/" + parts[1].replace(/\.git$/i, "")
-    };
-  } catch {
-    return null;
-  }
-}
-
-async function copyText(value) {
-  if (navigator.clipboard && window.isSecureContext) {
-    await navigator.clipboard.writeText(value);
-    return true;
-  }
-  const input = document.createElement("textarea");
-  input.value = value;
-  input.style.position = "fixed";
-  input.style.opacity = "0";
-  document.body.appendChild(input);
-  input.select();
-  const ok = document.execCommand("copy");
-  input.remove();
-  return ok;
 }
 
 function encodeBase64Utf8(value) {
@@ -159,23 +123,108 @@ function EmptyState({ icon: Icon = FolderGit2, title, description, action }) {
   );
 }
 
-function App() {
-  const [profile, setProfile] = useStoredState(STORAGE.profile, { name: "توسعه‌دهنده", handle: "", bio: "در حال ساختن چیزهای تازه." });
-  const [projects, setProjects] = useStoredState(STORAGE.projects, []);
-  const [submissions, setSubmissions] = useStoredState(STORAGE.submissions, []);
-  const [progress, setProgress] = useStoredState(STORAGE.progress, {});
-  const [posts, setPosts] = useStoredState(STORAGE.posts, []);
-  const [theme, setTheme] = useStoredState(STORAGE.theme, "dark");
+function AuthScreen({ onAuthenticated }) {
+  const [mode, setMode] = useState("login");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const submit = async (event) => {
+    event.preventDefault();
+    setError("");
+    setBusy(true);
+    try {
+      if (mode === "register") {
+        await account.create({
+          userId: ID.unique(),
+          email: email.trim().toLowerCase(),
+          password,
+          name: name.trim()
+        });
+      }
+      await account.createEmailPasswordSession({
+        email: email.trim().toLowerCase(),
+        password
+      });
+      const user = await account.get();
+      onAuthenticated(user);
+    } catch (requestError) {
+      setError(errorMessage(requestError));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="auth-screen">
+      <div className="auth-backdrop-glow" />
+      <div className="auth-card">
+        <div className="auth-brand"><Brand /></div>
+        <span className="eyebrow">فضای یکپارچهٔ توسعه‌دهندگان</span>
+        <h1>{mode === "login" ? "خوش برگشتی." : "به ایراکد خوش آمدی."}</h1>
+        <p className="auth-intro">
+          {mode === "login" ? "برای ادامهٔ کار، وارد حساب ایراکد شو." : "حساب بساز و پروژه‌ها و مسیر یادگیری‌ات را در فضای ابری نگه دار."}
+        </p>
+        <form className="auth-form" onSubmit={submit}>
+          {mode === "register" && (
+            <label>
+              نام نمایشی
+              <span className="auth-input"><UserRound size={16} /><input autoComplete="name" required maxLength={128} value={name} onChange={(event) => setName(event.target.value)} placeholder="مثلاً هیراد" /></span>
+            </label>
+          )}
+          <label>
+            ایمیل
+            <span className="auth-input"><Mail size={16} /><input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@example.com" dir="ltr" /></span>
+          </label>
+          <label>
+            رمز عبور
+            <span className="auth-input"><Lock size={16} /><input type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} required minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="حداقل ۸ نویسه" dir="ltr" /></span>
+          </label>
+          {error && <div className="auth-error"><InfoIcon />{error}</div>}
+          <button className="button button-primary auth-submit" type="submit" disabled={busy}>
+            {busy ? <LoaderCircle className="spin" size={17} /> : mode === "login" ? <ArrowLeft size={17} /> : <Plus size={17} />}
+            {busy ? "در حال اتصال…" : mode === "login" ? "ورود به حساب" : "ساخت حساب"}
+          </button>
+        </form>
+        <div className="auth-switch">
+          <span>{mode === "login" ? "هنوز حساب نداری؟" : "قبلاً حساب ساخته‌ای؟"}</span>
+          <button onClick={() => { setError(""); setMode(mode === "login" ? "register" : "login"); }}>
+            {mode === "login" ? "ثبت‌نام" : "ورود"}
+          </button>
+        </div>
+        <div className="auth-security"><ShieldCheck size={15} /><span>ورود و نشست کاربری توسط Appwrite مدیریت می‌شود؛ رمز عبور در IRAKODE ذخیره نمی‌شود.</span></div>
+        <a className="auth-github" href="https://github.com/hirad990/irakode" target="_blank" rel="noreferrer"><Github size={15} /> کد منبع IRAKODE <ExternalLink size={12} /></a>
+      </div>
+    </div>
+  );
+}
+
+function InfoIcon() {
+  return <CircleHelp size={15} />;
+}
+
+export default function App() {
+  const [user, setUser] = useState(null);
+  const [checkingSession, setCheckingSession] = useState(true);
+  const [syncing, setSyncing] = useState(false);
+  const [workspace, setWorkspace] = useState(EMPTY_WORKSPACE);
+  const [profileForm, setProfileForm] = useState({ displayName: "", handle: "", bio: "", websiteUrl: "" });
   const [view, setView] = useState(() => {
     const hash = window.location.hash.replace("#", "");
     return NAV.some((item) => item.id === hash) ? hash : "dashboard";
   });
+  const [theme, setTheme] = useState(() => {
+    try { return window.localStorage.getItem("irakode.theme.v2") || "dark"; } catch { return "dark"; }
+  });
   const [mobileSidebar, setMobileSidebar] = useState(false);
   const [toast, setToast] = useState("");
+  const [pageError, setPageError] = useState("");
   const [commandOpen, setCommandOpen] = useState(false);
   const [commandQuery, setCommandQuery] = useState("");
   const [projectDialog, setProjectDialog] = useState(false);
-  const [projectForm, setProjectForm] = useState({ name: "", description: "", url: "" });
+  const [projectForm, setProjectForm] = useState({ name: "", description: "", url: "", language: "" });
   const [repoQuery, setRepoQuery] = useState("react language:typescript");
   const [repoResults, setRepoResults] = useState([]);
   const [repoLoading, setRepoLoading] = useState(false);
@@ -183,34 +232,55 @@ function App() {
   const [challengeFilter, setChallengeFilter] = useState("همه");
   const [selectedChallenge, setSelectedChallenge] = useState(CHALLENGES[0].id);
   const [challengeCode, setChallengeCode] = useState(CHALLENGES[0].starter);
+  const [challengeBusy, setChallengeBusy] = useState(false);
   const [postText, setPostText] = useState("");
-  const [profileForm, setProfileForm] = useState(profile);
+  const [postBusy, setPostBusy] = useState(false);
   const [toolId, setToolId] = useState("json");
   const [toolInput, setToolInput] = useState('{\n  "name": "IRAKODE",\n  "language": "fa"\n}');
   const [toolOutput, setToolOutput] = useState("");
   const [toolError, setToolError] = useState("");
   const [colorA, setColorA] = useState("#7965F1");
   const [colorB, setColorB] = useState("#FFFFFF");
+  const [profileBusy, setProfileBusy] = useState(false);
 
   const activeNav = NAV.find((item) => item.id === view) || NAV[0];
   const currentChallenge = CHALLENGES.find((item) => item.id === selectedChallenge) || CHALLENGES[0];
+  const projects = workspace.projects || [];
+  const submissions = workspace.submissions || [];
+  const progress = workspace.progress || [];
+  const posts = workspace.posts || [];
+
   const commandResults = useMemo(() => {
-    const q = commandQuery.trim().toLocaleLowerCase("fa");
-    return NAV.filter((item) => !q || (item.label + item.group).toLocaleLowerCase("fa").includes(q));
+    const query = commandQuery.trim().toLocaleLowerCase("fa");
+    return NAV.filter((item) => !query || (item.label + item.group).toLocaleLowerCase("fa").includes(query));
   }, [commandQuery]);
+
   const filteredChallenges = useMemo(() => {
     return CHALLENGES.filter((item) => challengeFilter === "همه" || item.topic === challengeFilter);
   }, [challengeFilter]);
 
+  const progressMap = useMemo(() => {
+    const map = {};
+    progress.forEach((item) => { map[item.trackId + ":" + item.lessonIndex] = item; });
+    return map;
+  }, [progress]);
+
+  const totalLessons = TRACKS.reduce((sum, track) => sum + track.lessons.length, 0);
+  const completedLessons = progress.filter((item) => item.completed).length;
+  const completedChallenges = new Set(submissions.map((item) => item.challengeId)).size;
+
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
+    try { window.localStorage.setItem("irakode.theme.v2", theme); } catch {}
   }, [theme]);
 
   useEffect(() => {
-    const onHashChange = () => {
-      const hash = window.location.hash.replace("#", "");
-      if (NAV.some((item) => item.id === hash)) setView(hash);
-    };
+    let active = true;
+    account.get()
+      .then((currentUser) => { if (active) setUser(currentUser); })
+      .catch(() => { if (active) setUser(null); })
+      .finally(() => { if (active) setCheckingSession(false); });
+
     const onKeyDown = (event) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
@@ -222,13 +292,46 @@ function App() {
         setMobileSidebar(false);
       }
     };
-    window.addEventListener("hashchange", onHashChange);
     window.addEventListener("keydown", onKeyDown);
     return () => {
-      window.removeEventListener("hashchange", onHashChange);
+      active = false;
       window.removeEventListener("keydown", onKeyDown);
     };
   }, []);
+
+  useEffect(() => {
+    const onHashChange = () => {
+      const hash = window.location.hash.replace("#", "");
+      if (NAV.some((item) => item.id === hash)) setView(hash);
+    };
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, []);
+
+  useEffect(() => {
+    if (!user) {
+      setWorkspace(EMPTY_WORKSPACE);
+      setSyncing(false);
+      return undefined;
+    }
+    let active = true;
+    setSyncing(true);
+    setPageError("");
+    loadWorkspace(user)
+      .then((data) => {
+        if (!active) return;
+        setWorkspace(data);
+        setProfileForm({
+          displayName: data.profile?.displayName || user.name || "",
+          handle: data.profile?.handle || "",
+          bio: data.profile?.bio || "",
+          websiteUrl: data.profile?.websiteUrl || ""
+        });
+      })
+      .catch((error) => { if (active) setPageError(errorMessage(error)); })
+      .finally(() => { if (active) setSyncing(false); });
+    return () => { active = false; };
+  }, [user?.$id]);
 
   useEffect(() => {
     document.title = activeNav.label + " | ایراکد";
@@ -248,7 +351,33 @@ function App() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const runGitHubSearch = async (event) => {
+  const refreshWorkspace = async () => {
+    if (!user) return;
+    setSyncing(true);
+    setPageError("");
+    try {
+      const data = await loadWorkspace(user);
+      setWorkspace(data);
+      setToast("اطلاعات از Appwrite به‌روزرسانی شد.");
+    } catch (error) {
+      setPageError(errorMessage(error));
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  const signOut = async () => {
+    try {
+      await account.deleteSession({ sessionId: "current" });
+      setUser(null);
+      setWorkspace(EMPTY_WORKSPACE);
+      setToast("با موفقیت خارج شدی.");
+    } catch (error) {
+      setToast(errorMessage(error));
+    }
+  };
+
+  const searchGitHub = async (event) => {
     event.preventDefault();
     const query = repoQuery.trim();
     if (!query) {
@@ -276,94 +405,154 @@ function App() {
     }
   };
 
-  const addProject = (event) => {
+  const addProject = async (event) => {
     event.preventDefault();
     const name = projectForm.name.trim();
     if (!name) {
       setToast("نام پروژه را وارد کن.");
       return;
     }
-    const parsed = projectForm.url.trim() ? safeRepoFromUrl(projectForm.url) : null;
-    if (projectForm.url.trim() && !parsed) {
-      setToast("نشانی باید یک مخزن معتبر GitHub باشد.");
-      return;
+    let repositoryUrl = "";
+    if (projectForm.url.trim()) {
+      try {
+        const url = new URL(projectForm.url.trim());
+        if (url.hostname.toLowerCase() !== "github.com" || url.pathname.split("/").filter(Boolean).length < 2) throw new Error();
+        repositoryUrl = url.origin + url.pathname.replace(/\/+$/, "").replace(/\.git$/i, "");
+      } catch {
+        setToast("نشانی باید یک مخزن معتبر GitHub باشد.");
+        return;
+      }
     }
-    const item = {
-      id: makeId(),
-      name,
-      description: projectForm.description.trim() || "بدون توضیح",
-      url: parsed?.url || "",
-      owner: parsed?.owner || "",
-      createdAt: new Date().toISOString()
-    };
-    setProjects((current) => [item, ...current]);
-    setProjectForm({ name: "", description: "", url: "" });
-    setProjectDialog(false);
-    setToast("پروژه به فهرست شخصی این مرورگر اضافه شد.");
+    try {
+      const row = await createOwnedRow(TABLES.projects, user.$id, {
+        name: name.slice(0, 128),
+        description: projectForm.description.trim().slice(0, 16000),
+        repositoryUrl,
+        language: projectForm.language.trim().slice(0, 64),
+        visibility: "private",
+        isPinned: false
+      });
+      setWorkspace((current) => ({ ...current, projects: [row, ...current.projects] }));
+      setProjectForm({ name: "", description: "", url: "", language: "" });
+      setProjectDialog(false);
+      setToast("پروژه در فضای ابری ذخیره شد.");
+    } catch (error) {
+      setToast(errorMessage(error));
+    }
   };
 
-  const saveGitHubProject = (repo) => {
-    if (projects.some((item) => item.url === repo.html_url)) {
+  const saveGitHubProject = async (repo) => {
+    if (projects.some((item) => item.repositoryUrl === repo.html_url)) {
       setToast("این مخزن قبلاً به فهرستت اضافه شده است.");
       return;
     }
-    setProjects((current) => [{
-      id: makeId(),
-      name: repo.full_name,
-      description: repo.description || "بدون توضیح",
-      url: repo.html_url,
-      owner: repo.owner?.login || "",
-      createdAt: new Date().toISOString()
-    }, ...current]);
-    setToast("مخزن عمومی به فهرست شخصی اضافه شد.");
+    try {
+      const row = await createOwnedRow(TABLES.projects, user.$id, {
+        name: repo.full_name.slice(0, 128),
+        description: (repo.description || "بدون توضیح").slice(0, 16000),
+        repositoryUrl: repo.html_url,
+        language: (repo.language || "").slice(0, 64),
+        visibility: "private",
+        isPinned: false
+      });
+      setWorkspace((current) => ({ ...current, projects: [row, ...current.projects] }));
+      setToast("مخزن در فهرست ابری پروژه‌ها ذخیره شد.");
+    } catch (error) {
+      setToast(errorMessage(error));
+    }
   };
 
-  const deleteProject = (id) => {
-    setProjects((current) => current.filter((item) => item.id !== id));
-    setToast("مورد از فهرست شخصی حذف شد.");
+  const deleteProject = async (rowId) => {
+    try {
+      await deleteOwnedRow(TABLES.projects, rowId);
+      setWorkspace((current) => ({ ...current, projects: current.projects.filter((item) => item.$id !== rowId) }));
+      setToast("پروژه از فهرست ابری حذف شد.");
+    } catch (error) {
+      setToast(errorMessage(error));
+    }
   };
 
-  const submitChallenge = (event) => {
+  const submitChallenge = async (event) => {
     event.preventDefault();
     if (!challengeCode.trim()) {
       setToast("پاسخ یا کدت را وارد کن.");
       return;
     }
-    setSubmissions((current) => [{
-      id: makeId(),
-      challengeId: currentChallenge.id,
-      challengeTitle: currentChallenge.title,
-      code: challengeCode,
-      createdAt: new Date().toISOString()
-    }, ...current]);
-    setToast("پاسخ روی همین دستگاه ذخیره شد؛ هنوز داوری خودکار فعال نیست.");
+    setChallengeBusy(true);
+    try {
+      const row = await createOwnedRow(TABLES.submissions, user.$id, {
+        challengeId: currentChallenge.id,
+        challengeTitle: currentChallenge.title,
+        language: currentChallenge.language,
+        code: challengeCode,
+        status: "saved",
+        notes: ""
+      });
+      setWorkspace((current) => ({ ...current, submissions: [row, ...current.submissions] }));
+      setToast("پاسخ در دیتابیس Appwrite ذخیره شد؛ داوری خودکار هنوز متصل نیست.");
+    } catch (error) {
+      setToast(errorMessage(error));
+    } finally {
+      setChallengeBusy(false);
+    }
   };
 
-  const toggleLesson = (trackId, lessonIndex) => {
-    const key = trackId + ":" + lessonIndex;
-    setProgress((current) => ({ ...current, [key]: !current[key] }));
+  const toggleLesson = async (track, lessonIndex) => {
+    const key = track.id + ":" + lessonIndex;
+    const current = progressMap[key];
+    const completed = !current?.completed;
+    try {
+      await saveLearningProgress(user.$id, track, lessonIndex, completed);
+      const refreshed = await listOwnedRows(TABLES.learningProgress, user.$id);
+      setWorkspace((state) => ({ ...state, progress: refreshed }));
+      setToast(completed ? "پیشرفت درس در فضای ابری ذخیره شد." : "وضعیت درس به‌روزرسانی شد.");
+    } catch (error) {
+      setToast(errorMessage(error));
+    }
   };
 
-  const publishPost = (event) => {
+  const publishPost = async (event) => {
     event.preventDefault();
     if (!postText.trim()) return;
-    setPosts((current) => [{
-      id: makeId(),
-      text: postText.trim(),
-      author: profile.name || "توسعه‌دهنده",
-      createdAt: new Date().toISOString()
-    }, ...current]);
-    setPostText("");
-    setToast("یادداشت در برد محلی این مرورگر ثبت شد.");
+    setPostBusy(true);
+    try {
+      const row = await createCommunityPost(user, postText.trim());
+      setWorkspace((current) => ({ ...current, posts: [row, ...current.posts] }));
+      setPostText("");
+      setToast("نوشته به‌صورت عمومی در جامعه منتشر شد.");
+    } catch (error) {
+      setToast(errorMessage(error));
+    } finally {
+      setPostBusy(false);
+    }
   };
 
-  const saveProfile = (event) => {
+  const removePost = async (row) => {
+    if (!isOwnedBy(row, user.$id)) return;
+    try {
+      await deleteCommunityPost(row.$id);
+      setWorkspace((current) => ({ ...current, posts: current.posts.filter((item) => item.$id !== row.$id) }));
+      setToast("نوشته حذف شد.");
+    } catch (error) {
+      setToast(errorMessage(error));
+    }
+  };
+
+  const updateProfile = async (event) => {
     event.preventDefault();
-    setProfile(profileForm);
-    setToast("پروفایل این مرورگر به‌روزرسانی شد.");
+    setProfileBusy(true);
+    try {
+      const saved = await saveProfile(user, profileForm, workspace.profile?.$id);
+      setWorkspace((current) => ({ ...current, profile: saved }));
+      setToast("پروفایل در Appwrite ذخیره شد.");
+    } catch (error) {
+      setToast(errorMessage(error));
+    } finally {
+      setProfileBusy(false);
+    }
   };
 
-  const runTool = () => {
+  const runTool = (mode = "encode") => {
     setToolError("");
     setToolOutput("");
     try {
@@ -371,11 +560,11 @@ function App() {
       if (toolId === "json") {
         result = JSON.stringify(JSON.parse(toolInput), null, 2);
       } else if (toolId === "base64") {
-        result = encodeBase64Utf8(toolInput);
+        result = mode === "decode" ? decodeBase64Utf8(toolInput) : encodeBase64Utf8(toolInput);
       } else if (toolId === "url") {
-        result = encodeURIComponent(toolInput);
+        result = mode === "decode" ? decodeURIComponent(toolInput) : encodeURIComponent(toolInput);
       } else if (toolId === "uuid") {
-        result = window.crypto?.randomUUID ? window.crypto.randomUUID() : makeId();
+        result = window.crypto?.randomUUID ? window.crypto.randomUUID() : ID.unique();
       } else if (toolId === "contrast") {
         const first = colorLuminance(colorA);
         const second = colorLuminance(colorB);
@@ -389,48 +578,24 @@ function App() {
     }
   };
 
-  const decodeBase64 = () => {
-    setToolError("");
-    try { setToolOutput(decodeBase64Utf8(toolInput)); }
-    catch (error) { setToolOutput(""); setToolError("رشتهٔ Base64 معتبر یا UTF-8 نیست."); }
-  };
-
-  const decodeUrl = () => {
-    setToolError("");
-    try { setToolOutput(decodeURIComponent(toolInput)); }
-    catch { setToolOutput(""); setToolError("کدگذاری نشانی معتبر نیست."); }
-  };
-
   const copyOutput = async () => {
     if (!toolOutput) return;
     try {
-      await copyText(toolOutput);
+      await navigator.clipboard.writeText(toolOutput);
       setToast("خروجی کپی شد.");
     } catch {
       setToast("کپی خودکار ممکن نشد؛ خروجی را انتخاب و کپی کن.");
     }
   };
 
-  const formatDate = (value) => {
-    try {
-      return new Intl.DateTimeFormat("fa-IR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
-    } catch {
-      return "زمان نامشخص";
-    }
-  };
-
-  const totalLessons = TRACKS.reduce((sum, track) => sum + track.lessons.length, 0);
-  const completedLessons = Object.values(progress).filter(Boolean).length;
-  const completedChallenges = new Set(submissions.map((item) => item.challengeId)).size;
-
   const renderDashboard = () => (
     <>
-      <PageHeader eyebrow="فضای توسعهٔ تو" title={"سلام، " + (profile.name || "توسعه‌دهنده")} description="اینجا می‌توانی پروژه‌ها، تمرین‌ها و مسیر یادگیری‌ات را از یک نقطه دنبال کنی." actions={<button className="button button-primary" onClick={() => setProjectDialog(true)}><Plus size={16} /> پروژهٔ تازه</button>} />
+      <PageHeader eyebrow="فضای توسعهٔ تو" title={"سلام، " + (workspace.profile?.displayName || user.name || "توسعه‌دهنده")} description="پروژه‌ها، تمرین‌ها و مسیر یادگیری‌ات از حساب ایراکد دریافت می‌شوند و بین دستگاه‌ها همگام می‌مانند." actions={<button className="button button-primary" onClick={() => { setProjectDialog(true); navigate("repositories"); }}><Plus size={16} /> پروژهٔ تازه</button>} />
       <div className="welcome-panel">
         <div className="welcome-content">
-          <div className="welcome-label"><span className="status-dot" /> فضای شخصی فعال</div>
+          <div className="welcome-label"><span className="status-dot" /> اتصال ابری فعال</div>
           <h2>از یک خط کد،<br /><span>یک مسیر تازه شروع می‌شود.</span></h2>
-          <p>مخزن‌ها را جمع‌آوری کن، تمرین‌ها را تحویل بده و آموخته‌هایت را مرحله‌به‌مرحله ثبت کن.</p>
+          <p>مخزن‌ها را مدیریت کن، پاسخ تمرین‌ها را نگه دار و پیشرفتت را از هر دستگاه دنبال کن.</p>
           <div className="welcome-actions">
             <button className="button button-on-dark" onClick={() => navigate("repositories")}>رفتن به پروژه‌ها <ArrowLeft size={15} /></button>
             <button className="button button-ghost-light" onClick={() => navigate("challenges")}>شروع تمرین <ArrowLeft size={15} /></button>
@@ -444,14 +609,12 @@ function App() {
           <span className="welcome-chip chip-c"><Users size={16} /> همکاری</span>
         </div>
       </div>
-
       <div className="stats-grid">
-        <article className="stat-card"><span className="stat-icon purple"><FolderGit2 size={18} /></span><div><strong>{projects.length.toLocaleString("fa-IR")}</strong><span>پروژهٔ شخصی</span></div><small>در این مرورگر</small></article>
-        <article className="stat-card"><span className="stat-icon cyan"><FileCode2 size={18} /></span><div><strong>{submissions.length.toLocaleString("fa-IR")}</strong><span>پاسخ ذخیره‌شده</span></div><small>ثبت‌شده تا امروز</small></article>
+        <article className="stat-card"><span className="stat-icon purple"><FolderGit2 size={18} /></span><div><strong>{projects.length.toLocaleString("fa-IR")}</strong><span>پروژهٔ من</span></div><small>ذخیره در ابر</small></article>
+        <article className="stat-card"><span className="stat-icon cyan"><FileCode2 size={18} /></span><div><strong>{submissions.length.toLocaleString("fa-IR")}</strong><span>پاسخ ذخیره‌شده</span></div><small>ارسال‌های من</small></article>
         <article className="stat-card"><span className="stat-icon amber"><Trophy size={18} /></span><div><strong>{completedChallenges.toLocaleString("fa-IR")}</strong><span>چالش تمرین‌شده</span></div><small>حداقل یک ارسال</small></article>
-        <article className="stat-card"><span className="stat-icon green"><BookOpen size={18} /></span><div><strong>{completedLessons.toLocaleString("fa-IR")} / {totalLessons.toLocaleString("fa-IR")}</strong><span>درس تکمیل‌شده</span></div><small>مسیرهای یادگیری</small></article>
+        <article className="stat-card"><span className="stat-icon green"><BookOpen size={18} /></span><div><strong>{completedLessons.toLocaleString("fa-IR")} / {totalLessons.toLocaleString("fa-IR")}</strong><span>درس تکمیل‌شده</span></div><small>همگام با ابر</small></article>
       </div>
-
       <div className="dashboard-grid">
         <section className="surface-card dashboard-main-card">
           <div className="card-heading"><div><span className="eyebrow">شروع سریع</span><h3>امروز روی چه چیزی کار کنیم؟</h3></div><Sparkles size={18} /></div>
@@ -462,31 +625,30 @@ function App() {
             <button className="quick-action" onClick={() => navigate("learning")}><span className="quick-icon green"><GraduationCap size={19} /></span><strong>ادامهٔ یادگیری</strong><small>مسیرهای آموزشی</small><ArrowLeft size={15} /></button>
           </div>
         </section>
-
         <section className="surface-card activity-card">
           <div className="card-heading"><div><span className="eyebrow">آخرین فعالیت</span><h3>رد پای کارها</h3></div><Activity size={18} /></div>
           <div className="activity-list">
-            {submissions.slice(0, 3).map((item) => <div className="activity-row" key={item.id}><span className="activity-bullet violet" /><div><strong>ثبت پاسخ: {item.challengeTitle}</strong><small>{formatDate(item.createdAt)}</small></div></div>)}
-            {projects.slice(0, 2).map((item) => <div className="activity-row" key={item.id}><span className="activity-bullet cyan" /><div><strong>افزودن پروژه: {item.name}</strong><small>{formatDate(item.createdAt)}</small></div></div>)}
+            {submissions.slice(0, 3).map((item) => <div className="activity-row" key={item.$id}><span className="activity-bullet violet" /><div><strong>ثبت پاسخ: {item.challengeTitle}</strong><small>{formatDate(item.$createdAt)}</small></div></div>)}
+            {projects.slice(0, 2).map((item) => <div className="activity-row" key={item.$id}><span className="activity-bullet cyan" /><div><strong>افزودن پروژه: {item.name}</strong><small>{formatDate(item.$createdAt)}</small></div></div>)}
             {!submissions.length && !projects.length && <div className="activity-empty"><Clock3 size={20} /><span>هنوز فعالیتی ثبت نشده است.</span><small>با افزودن اولین پروژه یا ثبت یک پاسخ، این بخش به‌روز می‌شود.</small></div>}
           </div>
         </section>
       </div>
-      <div className="local-notice"><Info size={16} /><span>اطلاعات فضای شخصی فعلاً در حافظهٔ همین مرورگر ذخیره می‌شود و بین دستگاه‌ها همگام نیست.</span></div>
+      <div className="local-notice"><ShieldCheck size={16} /><span>اطلاعات حساب و فعالیت‌ها در پایگاه دادهٔ Appwrite ذخیره می‌شوند. نشست کاربری با سرویس احراز هویت Appwrite مدیریت می‌شود.</span></div>
     </>
   );
 
   const renderRepositories = () => (
     <>
-      <PageHeader eyebrow="کد و همکاری" title="مخزن‌ها و پروژه‌ها" description="پروژه‌های شخصی‌ات را فهرست کن و مخزن‌های عمومی GitHub را به‌صورت زنده جست‌وجو کن." actions={<button className="button button-primary" onClick={() => setProjectDialog(true)}><Plus size={16} /> افزودن پروژه</button>} />
+      <PageHeader eyebrow="کد و همکاری" title="مخزن‌ها و پروژه‌ها" description="پروژه‌های شخصی‌ات را در فضای ابری نگه دار و مخزن‌های عمومی GitHub را به‌صورت زنده جست‌وجو کن." actions={<button className="button button-primary" onClick={() => setProjectDialog(true)}><Plus size={16} /> افزودن پروژه</button>} />
       <section className="surface-card repo-search-panel">
         <div className="card-heading"><div><span className="eyebrow">کشف متن‌باز</span><h3>جست‌وجوی مخزن‌های عمومی</h3></div><Github size={21} /></div>
-        <form className="search-form" onSubmit={runGitHubSearch}>
+        <form className="search-form" onSubmit={searchGitHub}>
           <label className="field-with-icon"><Search size={17} /><input value={repoQuery} onChange={(event) => setRepoQuery(event.target.value)} placeholder="مثلاً react language:typescript" /></label>
           <button className="button button-primary" type="submit" disabled={repoLoading}>{repoLoading ? <RefreshCw className="spin" size={16} /> : <Search size={16} />} جست‌وجو در GitHub</button>
         </form>
         <div className="search-examples"><span>جست‌وجوهای پیشنهادی:</span><button onClick={() => setRepoQuery("next.js language:typescript")}>Next.js</button><button onClick={() => setRepoQuery("django language:python")}>Django</button><button onClick={() => setRepoQuery("vite stars:>1000")}>Vite محبوب</button></div>
-        {repoError && <div className="inline-message"><Info size={15} />{repoError}</div>}
+        {repoError && <div className="inline-message"><CircleHelp size={15} />{repoError}</div>}
         {repoLoading && <div className="loading-line"><span /> در حال دریافت نتایج از GitHub…</div>}
         {repoResults.length > 0 && <div className="github-results">
           <div className="subsection-title"><strong>نتایج جست‌وجو</strong><span>{repoResults.length.toLocaleString("fa-IR")} مخزن</span></div>
@@ -498,22 +660,22 @@ function App() {
         </div>}
       </section>
       <section className="content-section">
-        <div className="section-title-row"><div><span className="eyebrow">فهرست محلی</span><h2>پروژه‌های من</h2></div><span className="count-pill">{projects.length.toLocaleString("fa-IR")} مورد</span></div>
+        <div className="section-title-row"><div><span className="eyebrow">پایگاه دادهٔ من</span><h2>پروژه‌های من</h2></div><span className="count-pill">{projects.length.toLocaleString("fa-IR")} مورد</span></div>
         {projects.length ? <div className="project-list">
-          {projects.map((item) => <article className="project-card" key={item.id}>
+          {projects.map((item) => <article className="project-card" key={item.$id}>
             <span className="project-icon"><FolderGit2 size={19} /></span>
-            <div className="project-info"><strong>{item.name}</strong><p>{item.description}</p><small>{item.owner ? "GitHub / " + item.owner : "پروژهٔ شخصی"} · {formatDate(item.createdAt)}</small></div>
-            <div className="project-actions">{item.url && <a className="icon-action" href={item.url} target="_blank" rel="noreferrer" aria-label="باز کردن مخزن"><ExternalLink size={16} /></a>}<button className="icon-action danger" onClick={() => deleteProject(item.id)} aria-label="حذف از فهرست"><Trash2 size={16} /></button></div>
+            <div className="project-info"><strong>{item.name}</strong><p>{item.description || "بدون توضیح"}</p><small>{item.language || "زبان نامشخص"} · {formatDate(item.$createdAt)}</small></div>
+            <div className="project-actions">{item.repositoryUrl && <a className="icon-action" href={item.repositoryUrl} target="_blank" rel="noreferrer" aria-label="باز کردن مخزن"><ExternalLink size={16} /></a>}<button className="icon-action danger" onClick={() => deleteProject(item.$id)} aria-label="حذف از فهرست"><X size={16} /></button></div>
           </article>)}
         </div> : <EmptyState icon={FolderGit2} title="فهرست پروژه‌ها خالی است" description="یک پروژه به‌صورت دستی اضافه کن یا از نتایج GitHub آن را ذخیره کن." action={<button className="button button-primary" onClick={() => setProjectDialog(true)}><Plus size={15} /> افزودن اولین پروژه</button>} />}
       </section>
-      <div className="local-notice"><ShieldCheck size={16} /><span>جست‌وجو از API عمومی GitHub انجام می‌شود. افزودن پروژه فقط فهرست شخصی این مرورگر را تغییر می‌دهد؛ ساخت مخزن جدید باید در حساب GitHub انجام شود.</span><a href="https://github.com/new" target="_blank" rel="noreferrer">ساخت مخزن در GitHub <ExternalLink size={13} /></a></div>
+      <div className="local-notice"><ShieldCheck size={16} /><span>فهرست پروژه‌ها در Appwrite ذخیره می‌شود. برای ساخت یا مدیریت خود مخزن، GitHub را باز کن.</span><a href="https://github.com/new" target="_blank" rel="noreferrer">ساخت مخزن در GitHub <ExternalLink size={13} /></a></div>
     </>
   );
 
   const renderChallenges = () => (
     <>
-      <PageHeader eyebrow="تمرین و سنجش مهارت" title="چالش‌های برنامه‌نویسی" description="مسئله را بخوان، راه‌حل خودت را بنویس و نسخه‌های ارسالی را در فضای شخصی نگه دار." />
+      <PageHeader eyebrow="تمرین و سنجش مهارت" title="چالش‌های برنامه‌نویسی" description="مسئله را بخوان، راه‌حل خودت را بنویس و پاسخ را در حساب ایراکد ذخیره کن." />
       <div className="challenge-layout">
         <section className="surface-card challenge-list-card">
           <div className="card-heading"><div><span className="eyebrow">بانک تمرین</span><h3>انتخاب تمرین</h3></div><Trophy size={19} /></div>
@@ -531,24 +693,25 @@ function App() {
           <form onSubmit={submitChallenge} className="answer-form">
             <div className="editor-label"><span><FileCode2 size={15} /> محیط نوشتن پاسخ</span><span>{currentChallenge.language}</span></div>
             <textarea className="code-editor" dir="ltr" spellCheck="false" value={challengeCode} onChange={(event) => setChallengeCode(event.target.value)} aria-label="کد پاسخ تمرین" />
-            <div className="answer-actions"><span>پاسخ در مرورگر ذخیره می‌شود؛ اجرای امن و داوری خودکار هنوز متصل نیست.</span><button className="button button-primary" type="submit"><Check size={15} /> ثبت پاسخ</button></div>
+            <div className="answer-actions"><span>ارسال در دیتابیس حساب تو ذخیره می‌شود؛ داوری خودکار هنوز متصل نیست.</span><button className="button button-primary" type="submit" disabled={challengeBusy}>{challengeBusy ? <LoaderCircle size={15} className="spin" /> : <Check size={15} />} ثبت پاسخ</button></div>
           </form>
           <div className="submission-history"><div className="subsection-title"><strong>ارسال‌های قبلی این تمرین</strong><span>{submissions.filter((item) => item.challengeId === currentChallenge.id).length.toLocaleString("fa-IR")} ارسال</span></div>
-            {submissions.filter((item) => item.challengeId === currentChallenge.id).slice(0, 4).map((item) => <div className="submission-row" key={item.id}><span><CheckCircle2 size={15} /> ذخیره‌شده</span><small>{formatDate(item.createdAt)}</small><button className="text-button" onClick={() => setChallengeCode(item.code)}>بازگردانی کد</button></div>)}
+            {submissions.filter((item) => item.challengeId === currentChallenge.id).slice(0, 5).map((item) => <div className="submission-row" key={item.$id}><span><CheckCircle2 size={15} /> ذخیره‌شده</span><small>{formatDate(item.$createdAt)}</small><button className="text-button" onClick={() => setChallengeCode(item.code)}>بازگردانی کد</button></div>)}
             {!submissions.some((item) => item.challengeId === currentChallenge.id) && <p className="muted-small">هنوز پاسخی برای این تمرین ثبت نکرده‌ای.</p>}
           </div>
         </section>
       </div>
+      <div className="local-notice"><InfoIcon /><span>تمرین‌ها در این مرحله از بانک ثابت رابط کاربری خوانده می‌شوند؛ پاسخ‌ها به حساب کاربری تو متصل‌اند.</span></div>
     </>
   );
 
   const renderLearning = () => (
     <>
-      <PageHeader eyebrow="یادگیری پیوسته" title="مسیرهای یادگیری" description="درس‌ها را به ترتیب پیش ببر و پیشرفت هر مسیر را برای خودت ثبت کن." />
-      <div className="learning-summary surface-card"><div className="learning-summary-icon"><GraduationCap size={23} /></div><div><strong>{completedLessons.toLocaleString("fa-IR")} از {totalLessons.toLocaleString("fa-IR")} درس تکمیل شده</strong><p>پیشرفت در این مرورگر نگه‌داری می‌شود.</p></div><div className="progress-track"><span style={{ width: (totalLessons ? completedLessons / totalLessons * 100 : 0) + "%" }} /></div><b>{Math.round(totalLessons ? completedLessons / totalLessons * 100 : 0).toLocaleString("fa-IR")}%</b></div>
+      <PageHeader eyebrow="یادگیری پیوسته" title="مسیرهای یادگیری" description="درس‌ها را به ترتیب پیش ببر؛ وضعیت تکمیل هر درس در فضای ابری حساب تو ذخیره می‌شود." />
+      <div className="learning-summary surface-card"><div className="learning-summary-icon"><GraduationCap size={23} /></div><div><strong>{completedLessons.toLocaleString("fa-IR")} از {totalLessons.toLocaleString("fa-IR")} درس تکمیل شده</strong><p>پیشرفت در Appwrite نگه‌داری می‌شود.</p></div><div className="progress-track"><span style={{ width: (totalLessons ? completedLessons / totalLessons * 100 : 0) + "%" }} /></div><b>{Math.round(totalLessons ? completedLessons / totalLessons * 100 : 0).toLocaleString("fa-IR")}%</b></div>
       <div className="track-grid">
         {TRACKS.map((track) => {
-          const done = track.lessons.filter((lesson, index) => progress[track.id + ":" + index]).length;
+          const done = track.lessons.filter((lesson, index) => !!progressMap[track.id + ":" + index]?.completed).length;
           const percent = Math.round(done / track.lessons.length * 100);
           return <article className="track-card surface-card" key={track.id}>
             <div className="track-top"><span className="track-icon"><BookOpen size={20} /></span><span className="count-pill">{track.duration}</span></div>
@@ -558,8 +721,8 @@ function App() {
             <div className="progress-track"><span style={{ width: percent + "%" }} /></div>
             <div className="lesson-list">
               {track.lessons.map((lesson, index) => {
-                const doneLesson = !!progress[track.id + ":" + index];
-                return <button className={"lesson-row" + (doneLesson ? " lesson-done" : "")} key={lesson} onClick={() => toggleLesson(track.id, index)}>
+                const doneLesson = !!progressMap[track.id + ":" + index]?.completed;
+                return <button className={"lesson-row" + (doneLesson ? " lesson-done" : "")} key={lesson} onClick={() => toggleLesson(track, index)}>
                   <span className="lesson-check">{doneLesson && <Check size={13} />}</span><span>{lesson}</span><small>{doneLesson ? "تکمیل شد" : "علامت‌گذاری"}</small>
                 </button>;
               })}
@@ -575,7 +738,7 @@ function App() {
     const ToolIcon = selectedTool.icon;
     return (
       <>
-        <PageHeader eyebrow="ابزارهای کوچک، کارهای سریع" title="جعبه‌ابزار توسعه" description="چند ابزار کاربردی برای قالب‌بندی داده، تبدیل متن و بررسی رنگ؛ همه در مرورگر و بدون ارسال ورودی به سرور." />
+        <PageHeader eyebrow="ابزارهای کوچک، کارهای سریع" title="جعبه‌ابزار توسعه" description="ابزارهای واقعی برای قالب‌بندی داده، تبدیل متن و بررسی رنگ؛ همه در مرورگر و بدون ارسال ورودی به سرور." />
         <div className="toolbox-layout">
           <aside className="surface-card tool-menu"><div className="card-heading"><div><span className="eyebrow">ابزارها</span><h3>انتخاب ابزار</h3></div><Wrench size={18} /></div>
             {TOOLS.map((tool) => { const Icon = tool.icon; return <button key={tool.id} className={"tool-menu-item" + (toolId === tool.id ? " active" : "")} onClick={() => { setToolId(tool.id); setToolOutput(""); setToolError(""); }}><Icon size={17} /><span>{tool.label}</span><ChevronLeft size={15} /></button>; })}
@@ -588,12 +751,12 @@ function App() {
               <div className="contrast-preview" style={{ background: colorB, color: colorA }}><strong>نمونهٔ متن</strong><span>خوانایی ترکیب رنگ انتخابی</span></div>
             </div> : <textarea className="tool-input" dir={toolId === "json" ? "ltr" : "auto"} spellCheck="false" value={toolInput} onChange={(event) => { setToolInput(event.target.value); setToolError(""); }} placeholder="ورودی را اینجا بنویس…" />}
             <div className="tool-actions">
-              {toolId === "base64" ? <><button className="button button-primary" onClick={runTool}>تبدیل به Base64 <ArrowLeft size={15} /></button><button className="button button-secondary" onClick={decodeBase64}>تبدیل از Base64</button></> :
-                toolId === "url" ? <><button className="button button-primary" onClick={runTool}>کدگذاری <ArrowLeft size={15} /></button><button className="button button-secondary" onClick={decodeUrl}>بازگشایی کدگذاری</button></> :
-                <button className="button button-primary" onClick={runTool}>{toolId === "uuid" ? "ساخت شناسه" : toolId === "contrast" ? "محاسبهٔ کنتراست" : "قالب‌بندی و بررسی"} <ArrowLeft size={15} /></button>}
+              {toolId === "base64" ? <><button className="button button-primary" onClick={() => runTool("encode")}>تبدیل به Base64 <ArrowLeft size={15} /></button><button className="button button-secondary" onClick={() => runTool("decode")}>تبدیل از Base64</button></> :
+                toolId === "url" ? <><button className="button button-primary" onClick={() => runTool("encode")}>کدگذاری <ArrowLeft size={15} /></button><button className="button button-secondary" onClick={() => runTool("decode")}>بازگشایی کدگذاری</button></> :
+                <button className="button button-primary" onClick={() => runTool()}>{toolId === "uuid" ? "ساخت شناسه" : toolId === "contrast" ? "محاسبهٔ کنتراست" : "قالب‌بندی و بررسی"} <ArrowLeft size={15} /></button>}
               <button className="button button-secondary" onClick={() => { setToolInput(""); setToolOutput(""); setToolError(""); }}>پاک کردن</button>
             </div>
-            {toolError && <div className="tool-error"><Info size={15} />{toolError}</div>}
+            {toolError && <div className="tool-error"><InfoIcon />{toolError}</div>}
             {toolOutput && <div className="tool-output-wrap"><div className="editor-label"><span><CheckCircle2 size={15} /> خروجی</span><button className="text-button" onClick={copyOutput}><Copy size={14} /> کپی خروجی</button></div><pre className="tool-output" dir={toolId === "contrast" ? "rtl" : "ltr"}>{toolOutput}</pre></div>}
             <div className="tool-privacy"><ShieldCheck size={15} /> پردازش در همین مرورگر انجام می‌شود و ورودی به IRAKODE ارسال نمی‌شود.</div>
           </section>
@@ -604,46 +767,47 @@ function App() {
 
   const renderCommunity = () => (
     <>
-      <PageHeader eyebrow="گفت‌وگو و همراهی" title="جامعهٔ توسعه‌دهندگان" description="یادداشت‌ها و ایده‌هایت را در برد شخصی نگه دار. انتشار عمومی و گفت‌وگوی بین کاربران در مرحلهٔ اتصال سرویس قرار دارد." />
+      <PageHeader eyebrow="گفت‌وگو و همراهی" title="جامعهٔ توسعه‌دهندگان" description="یادداشتت را منتشر کن تا کاربران واردشده به ایراکد بتوانند آن را ببینند." />
       <div className="community-layout">
         <section className="surface-card composer-card">
-          <div className="card-heading"><div><span className="eyebrow">برد یادداشت شخصی</span><h3>چیزی برای ثبت داری؟</h3></div><MessageSquare size={19} /></div>
+          <div className="card-heading"><div><span className="eyebrow">انتشار عمومی</span><h3>چیزی برای به‌اشتراک‌گذاری داری؟</h3></div><MessageSquare size={19} /></div>
           <form onSubmit={publishPost}>
-            <div className="composer-user"><span className="user-avatar">{(profile.name || "ت").slice(0, 1)}</span><div><strong>{profile.name || "توسعه‌دهنده"}</strong><small>یادداشت محلی</small></div></div>
+            <div className="composer-user"><span className="user-avatar">{(workspace.profile?.displayName || user.name || "ت").slice(0, 1)}</span><div><strong>{workspace.profile?.displayName || user.name}</strong><small>انتشار برای همهٔ کاربران ایراکد</small></div></div>
             <textarea value={postText} onChange={(event) => setPostText(event.target.value)} placeholder="یک نکته، ایده یا تجربهٔ برنامه‌نویسی بنویس…" maxLength={1200} />
-            <div className="composer-footer"><span>{postText.length.toLocaleString("fa-IR")} / ۱۲۰۰ نویسه</span><button className="button button-primary" type="submit" disabled={!postText.trim()}><Send size={15} /> ثبت یادداشت</button></div>
+            <div className="composer-footer"><span>{postText.length.toLocaleString("fa-IR")} / ۱۲۰۰ نویسه</span><button className="button button-primary" type="submit" disabled={!postText.trim() || postBusy}>{postBusy ? <LoaderCircle size={15} className="spin" /> : <Send size={15} />} انتشار نوشته</button></div>
           </form>
         </section>
         <section className="community-feed">
-          <div className="section-title-row"><div><span className="eyebrow">یادداشت‌های تو</span><h2>برد شخصی</h2></div><span className="count-pill">{posts.length.toLocaleString("fa-IR")} یادداشت</span></div>
-          {posts.length ? posts.map((post) => <article className="surface-card post-card" key={post.id}><div className="post-head"><span className="user-avatar">{(post.author || "ت").slice(0, 1)}</span><div><strong>{post.author}</strong><small>{formatDate(post.createdAt)}</small></div><button className="icon-action danger" onClick={() => setPosts((current) => current.filter((item) => item.id !== post.id))} aria-label="حذف یادداشت"><Trash2 size={15} /></button></div><p>{post.text}</p></article>) : <EmptyState icon={MessageSquare} title="هنوز یادداشتی نداری" description="اولین ایده یا تجربه‌ات را در فرم بالا بنویس." />}
+          <div className="section-title-row"><div><span className="eyebrow">فید عمومی</span><h2>نوشته‌های جامعه</h2></div><span className="count-pill">{posts.length.toLocaleString("fa-IR")} نوشته</span></div>
+          {posts.length ? posts.map((post) => <article className="surface-card post-card" key={post.$id}><div className="post-head"><span className="user-avatar">{(post.authorName || "ت").slice(0, 1)}</span><div><strong>{post.authorName}</strong><small>{formatDate(post.$createdAt)}</small></div>{isOwnedBy(post, user.$id) && <button className="icon-action danger" onClick={() => removePost(post)} aria-label="حذف نوشته"><X size={15} /></button>}</div><p>{post.content}</p></article>) : <EmptyState icon={MessageSquare} title="هنوز نوشته‌ای منتشر نشده" description="اولین یادداشت را منتشر کن تا فید جامعه شکل بگیرد." />}
         </section>
       </div>
-      <div className="local-notice"><Info size={16} /><span>این برد یک فضای یادداشت محلی است، نه شبکهٔ اجتماعی عمومی. برای انتشار عمومی، حساب کاربری و Backend مشترک باید راه‌اندازی شود.</span></div>
+      <div className="local-notice"><ShieldCheck size={16} /><span>نوشته‌های منتشرشده عمومی‌اند و با مجوز خواندن عمومی ذخیره می‌شوند؛ فقط نویسنده می‌تواند نوشتهٔ خودش را ویرایش یا حذف کند.</span></div>
     </>
   );
 
   const renderProfile = () => (
     <>
-      <PageHeader eyebrow="حساب کاربری محلی" title="پروفایل من" description="اطلاعات نمایشی و تنظیمات این مرورگر را مدیریت کن. این بخش هنوز حساب احراز هویت‌شده نیست." />
+      <PageHeader eyebrow="حساب Appwrite" title="پروفایل من" description="اطلاعات نمایشی حساب و تنظیمات ظاهری را مدیریت کن." />
       <div className="profile-layout">
         <section className="surface-card profile-card">
-          <div className="profile-cover"><div className="profile-avatar-large">{(profile.name || "ت").slice(0, 1)}</div></div>
-          <div className="profile-intro"><h2>{profile.name || "توسعه‌دهنده"}</h2><span>@{profile.handle || "نام‌کاربری-ثبت‌نشده"}</span><p>{profile.bio || "هنوز توضیحی ثبت نشده است."}</p></div>
+          <div className="profile-cover"><div className="profile-avatar-large">{(workspace.profile?.displayName || user.name || "ت").slice(0, 1)}</div></div>
+          <div className="profile-intro"><h2>{workspace.profile?.displayName || user.name}</h2><span>{user.email}</span><p>{workspace.profile?.bio || "هنوز توضیحی ثبت نشده است."}</p></div>
           <div className="profile-stats"><div><strong>{projects.length.toLocaleString("fa-IR")}</strong><span>پروژه</span></div><div><strong>{submissions.length.toLocaleString("fa-IR")}</strong><span>ارسال</span></div><div><strong>{completedLessons.toLocaleString("fa-IR")}</strong><span>درس</span></div></div>
         </section>
         <section className="surface-card profile-form-card">
-          <div className="card-heading"><div><span className="eyebrow">اطلاعات نمایشی</span><h3>ویرایش پروفایل</h3></div><Settings2 size={19} /></div>
-          <form className="profile-form" onSubmit={saveProfile}>
-            <label>نام نمایشی<input value={profileForm.name} onChange={(event) => setProfileForm((current) => ({ ...current, name: event.target.value }))} maxLength={50} /></label>
-            <label>نام کاربری دلخواه<input dir="ltr" value={profileForm.handle} onChange={(event) => setProfileForm((current) => ({ ...current, handle: event.target.value.replace(/[^a-zA-Z0-9_-]/g, "") }))} maxLength={30} placeholder="your-handle" /></label>
-            <label>دربارهٔ من<textarea value={profileForm.bio} onChange={(event) => setProfileForm((current) => ({ ...current, bio: event.target.value }))} maxLength={180} /></label>
-            <button className="button button-primary" type="submit"><Check size={15} /> ذخیرهٔ تغییرات</button>
+          <div className="card-heading"><div><span className="eyebrow">اطلاعات حساب</span><h3>ویرایش پروفایل</h3></div><UserRound size={19} /></div>
+          <form className="profile-form" onSubmit={updateProfile}>
+            <label>نام نمایشی<input value={profileForm.displayName} onChange={(event) => setProfileForm((current) => ({ ...current, displayName: event.target.value }))} maxLength={128} /></label>
+            <label>نام کاربری دلخواه<input dir="ltr" value={profileForm.handle} onChange={(event) => setProfileForm((current) => ({ ...current, handle: event.target.value.replace(/[^a-zA-Z0-9_-]/g, "") }))} maxLength={32} placeholder="your-handle" /></label>
+            <label>وب‌سایت یا پیوند شخصی<input dir="ltr" value={profileForm.websiteUrl} onChange={(event) => setProfileForm((current) => ({ ...current, websiteUrl: event.target.value }))} maxLength={512} placeholder="https://example.com" /></label>
+            <label>دربارهٔ من<textarea value={profileForm.bio} onChange={(event) => setProfileForm((current) => ({ ...current, bio: event.target.value }))} maxLength={1000} /></label>
+            <button className="button button-primary" type="submit" disabled={profileBusy}>{profileBusy ? <LoaderCircle size={15} className="spin" /> : <Check size={15} />} ذخیرهٔ تغییرات</button>
           </form>
           <div className="theme-setting"><div><strong>ظاهر برنامه</strong><small>حالت نمایش مورد علاقه‌ات را انتخاب کن.</small></div><div className="theme-switch"><button className={theme === "dark" ? "active" : ""} onClick={() => setTheme("dark")}><Moon size={15} /> تیره</button><button className={theme === "light" ? "active" : ""} onClick={() => setTheme("light")}><Sun size={15} /> روشن</button></div></div>
+          <div className="account-summary"><span><Mail size={14} /> {user.email}</span><span><ShieldCheck size={14} /> نشست امن Appwrite</span><button className="button button-secondary" onClick={signOut}><LogOut size={15} /> خروج از حساب</button></div>
         </section>
       </div>
-      <div className="local-notice"><ShieldCheck size={16} /><span>نام، توضیحات، پروژه‌ها و پیشرفت‌ها در حافظهٔ مرورگر ذخیره می‌شوند. رمز عبور یا اطلاعات حساس را در این نسخه وارد نکن.</span></div>
     </>
   );
 
@@ -659,12 +823,19 @@ function App() {
     }
   };
 
+  if (checkingSession) {
+    return <div className="auth-loading"><LoaderCircle className="spin" size={28} /><span>در حال بررسی نشست حساب…</span></div>;
+  }
+  if (!user) {
+    return <AuthScreen onAuthenticated={setUser} />;
+  }
+
   return (
     <div className="app-frame" data-theme={theme}>
       {mobileSidebar && <button className="sidebar-backdrop" onClick={() => setMobileSidebar(false)} aria-label="بستن فهرست" />}
       <aside className={"sidebar" + (mobileSidebar ? " sidebar-open" : "")}>
         <div className="sidebar-brand"><Brand /></div>
-        <div className="workspace-switch"><span className="workspace-avatar">I</span><span><strong>فضای شخصی</strong><small>حساب محلی این دستگاه</small></span><ChevronDown size={15} /></div>
+        <div className="workspace-switch"><span className="workspace-avatar">I</span><span><strong>فضای شخصی</strong><small>متصل به Appwrite</small></span><ChevronDown size={15} /></div>
         <nav className="side-nav" aria-label="فهرست اصلی">
           {["فضای کار", "یادگیری", "ابزارها", "ارتباط", "حساب کاربری"].map((group) => <div className="nav-group" key={group}>
             <span className="nav-group-title">{group}</span>
@@ -675,9 +846,9 @@ function App() {
           </div>)}
         </nav>
         <div className="sidebar-bottom">
-          <div className="sidebar-help"><span className="help-icon"><CircleHelp size={17} /></span><div><strong>ایراکد در حال ساخت است</strong><small>نسخهٔ اولیهٔ قابل استفاده</small></div></div>
+          <div className="sidebar-help"><span className="help-icon"><CircleHelp size={17} /></span><div><strong>اتصال ابری فعال است</strong><small>داده‌ها در حساب تو ذخیره می‌شوند</small></div></div>
           <a className="github-link" href="https://github.com/hirad990/irakode" target="_blank" rel="noreferrer"><Github size={16} /> مخزن پروژه در GitHub <ExternalLink size={12} /></a>
-          <div className="sidebar-footer"><span>IRAKODE</span><span>نسخهٔ ۰٫۲٫۰</span></div>
+          <div className="sidebar-footer"><span>IRAKODE</span><span>نسخهٔ ۰٫۳٫۰</span></div>
         </div>
       </aside>
 
@@ -690,11 +861,15 @@ function App() {
           <div className="topbar-actions">
             <button className="top-search" onClick={() => { setCommandQuery(""); setCommandOpen(true); }}><Search size={16} /><span>جست‌وجوی سریع</span><kbd>Ctrl K</kbd></button>
             <button className="top-icon-button" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label="تغییر پوسته">{theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}</button>
+            <button className="top-icon-button" onClick={refreshWorkspace} aria-label="به‌روزرسانی" disabled={syncing}>{syncing ? <LoaderCircle size={17} className="spin" /> : <RefreshCw size={17} />}</button>
             <button className="top-icon-button" onClick={() => setToast("اعلان تازه‌ای وجود ندارد.")} aria-label="اعلان‌ها"><Bell size={17} /></button>
-            <button className="top-profile" onClick={() => navigate("profile")}><span className="user-avatar">{(profile.name || "ت").slice(0, 1)}</span><span>{profile.name || "توسعه‌دهنده"}</span><ChevronDown size={14} /></button>
+            <button className="top-profile" onClick={() => navigate("profile")}><span className="user-avatar">{(workspace.profile?.displayName || user.name || "ت").slice(0, 1)}</span><span>{workspace.profile?.displayName || user.name}</span><ChevronDown size={14} /></button>
           </div>
         </header>
-        <main className="page-content">{renderPage()}</main>
+        <main className="page-content">
+          {pageError && <div className="global-error"><InfoIcon />{pageError}<button onClick={refreshWorkspace}>تلاش دوباره</button></div>}
+          {renderPage()}
+        </main>
         <footer className="app-footer"><Brand small /><span>ساخته‌شده برای ساختن، یادگرفتن و همکاری.</span><a href="https://github.com/hirad990/irakode" target="_blank" rel="noreferrer">کد منبع <ExternalLink size={12} /></a></footer>
       </div>
 
@@ -710,12 +885,13 @@ function App() {
 
       {projectDialog && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setProjectDialog(false); }}>
         <div className="form-dialog" role="dialog" aria-modal="true" aria-labelledby="project-dialog-title">
-          <div className="dialog-heading"><div><span className="eyebrow">فهرست شخصی</span><h2 id="project-dialog-title">افزودن پروژه</h2></div><button className="icon-action" onClick={() => setProjectDialog(false)} aria-label="بستن"><X size={18} /></button></div>
+          <div className="dialog-heading"><div><span className="eyebrow">فضای ابری</span><h2 id="project-dialog-title">افزودن پروژه</h2></div><button className="icon-action" onClick={() => setProjectDialog(false)} aria-label="بستن"><X size={18} /></button></div>
           <form className="dialog-form" onSubmit={addProject}>
-            <label>نام پروژه<input required autoFocus value={projectForm.name} onChange={(event) => setProjectForm((current) => ({ ...current, name: event.target.value }))} placeholder="مثلاً ابزار مدیریت کارها" maxLength={70} /></label>
-            <label>توضیح کوتاه<input value={projectForm.description} onChange={(event) => setProjectForm((current) => ({ ...current, description: event.target.value }))} placeholder="این پروژه چه کاری انجام می‌دهد؟" maxLength={160} /></label>
+            <label>نام پروژه<input required autoFocus value={projectForm.name} onChange={(event) => setProjectForm((current) => ({ ...current, name: event.target.value }))} placeholder="مثلاً ابزار مدیریت کارها" maxLength={128} /></label>
+            <label>توضیح کوتاه<input value={projectForm.description} onChange={(event) => setProjectForm((current) => ({ ...current, description: event.target.value }))} placeholder="این پروژه چه کاری انجام می‌دهد؟" maxLength={1000} /></label>
+            <label>زبان یا فناوری<input value={projectForm.language} onChange={(event) => setProjectForm((current) => ({ ...current, language: event.target.value }))} placeholder="مثلاً TypeScript" maxLength={64} /></label>
             <label>نشانی مخزن GitHub <span className="optional-label">اختیاری</span><input dir="ltr" value={projectForm.url} onChange={(event) => setProjectForm((current) => ({ ...current, url: event.target.value }))} placeholder="https://github.com/owner/repository" /></label>
-            <div className="dialog-note"><Info size={15} /> این فرم یک کارت پروژه در مرورگر ایجاد می‌کند؛ برای ساخت مخزن واقعی از GitHub استفاده کن.</div>
+            <div className="dialog-note"><ShieldCheck size={15} /> این مورد در پایگاه دادهٔ Appwrite و فقط برای حساب تو ذخیره می‌شود.</div>
             <div className="dialog-actions"><button type="button" className="button button-secondary" onClick={() => setProjectDialog(false)}>انصراف</button><button className="button button-primary" type="submit"><Plus size={15} /> ذخیرهٔ پروژه</button></div>
           </form>
         </div>
@@ -725,5 +901,3 @@ function App() {
     </div>
   );
 }
-
-export default App;

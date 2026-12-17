@@ -2,11 +2,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import CodeWorkspace from "./components/CodeWorkspace.jsx";
 import PublicSite from "./components/PublicSite.jsx";
 import { CHALLENGES, CHALLENGE_TOPICS } from "./data/challenges.js";
-import { commitWorkspaceFile, readWorkspaceHistory } from "./lib/gitRepository.js";
 import {
   Activity, ArrowLeft, ArrowUpLeft, Bell, BookOpen, Braces, Check,
   CheckCircle2, ChevronDown, ChevronLeft, CircleHelp, Clock3, Code2,
-  Copy, ExternalLink, FileCode2, FileJson, Filter, FolderGit2, Github,
+  Copy, FileCode2, FileJson, Filter, FolderGit2,
   Globe, GraduationCap, Hash, LayoutDashboard, Link2, LoaderCircle,
   LogOut, Lock, Mail, Menu, MessageSquare, Moon, Plus, RefreshCw,
   Search, Send, ShieldCheck, Sparkles, Star, Sun, Terminal, Trophy,
@@ -198,7 +197,6 @@ function AuthScreen({ onAuthenticated, onAuthStart, connectionDelayed = false })
           </button>
         </div>
         <div className="auth-security"><ShieldCheck size={15} /><span>ورود و نشست کاربری توسط Appwrite مدیریت می‌شود؛ رمز عبور در IRAKODE ذخیره نمی‌شود.</span></div>
-        <a className="auth-github" href="https://github.com/hirad990/irakode" target="_blank" rel="noreferrer"><Github size={15} /> کد منبع IRAKODE <ExternalLink size={12} /></a>
       </div>
     </div>
   );
@@ -228,19 +226,12 @@ export default function App() {
   const [commandOpen, setCommandOpen] = useState(false);
   const [commandQuery, setCommandQuery] = useState("");
   const [projectDialog, setProjectDialog] = useState(false);
-  const [projectForm, setProjectForm] = useState({ name: "", description: "", url: "", language: "" });
-  const [repoQuery, setRepoQuery] = useState("react language:typescript");
-  const [repoResults, setRepoResults] = useState([]);
-  const [repoLoading, setRepoLoading] = useState(false);
-  const [repoError, setRepoError] = useState("");
+  const [projectForm, setProjectForm] = useState({ name: "", description: "", language: "" });
   const [challengeFilter, setChallengeFilter] = useState("همه");
   const [selectedChallenge, setSelectedChallenge] = useState(CHALLENGES[0].id);
   const [challengeCode, setChallengeCode] = useState(CHALLENGES[0].starter);
   const [editorLanguage, setEditorLanguage] = useState(CHALLENGES[0].language);
   const [editorFileName, setEditorFileName] = useState("main.py");
-  const [gitMessage, setGitMessage] = useState("Save exercise solution");
-  const [gitHistory, setGitHistory] = useState([]);
-  const [gitBusy, setGitBusy] = useState(false);
   const [publishDialog, setPublishDialog] = useState(false);
   const [publishBusy, setPublishBusy] = useState(false);
   const [publishForm, setPublishForm] = useState({ contentType: "challenge", title: "", summary: "", body: "", language: "Python", difficulty: "آسان", starterCode: "" });
@@ -365,13 +356,6 @@ export default function App() {
   }, [user?.$id]);
 
   useEffect(() => {
-    if (!user) return;
-    let active = true;
-    readWorkspaceHistory().then((history) => { if (active) setGitHistory(history); }).catch(() => {});
-    return () => { active = false; };
-  }, [user?.$id]);
-
-  useEffect(() => {
     document.title = activeNav.label + " | ایراکد";
   }, [activeNav.label]);
 
@@ -415,34 +399,6 @@ export default function App() {
     }
   };
 
-  const searchGitHub = async (event) => {
-    event.preventDefault();
-    const query = repoQuery.trim();
-    if (!query) {
-      setRepoError("عبارت جست‌وجو را وارد کن.");
-      return;
-    }
-    setRepoLoading(true);
-    setRepoError("");
-    setRepoResults([]);
-    try {
-      const response = await fetch("https://api.github.com/search/repositories?q=" + encodeURIComponent(query) + "&sort=stars&order=desc&per_page=12", {
-        headers: { Accept: "application/vnd.github+json" }
-      });
-      if (!response.ok) {
-        if (response.status === 403 || response.status === 429) throw new Error("محدودیت موقت درخواست GitHub رخ داده است. کمی بعد دوباره امتحان کن.");
-        throw new Error("جست‌وجوی GitHub با خطا روبه‌رو شد. وضعیت اتصال را بررسی کن.");
-      }
-      const data = await response.json();
-      setRepoResults(Array.isArray(data.items) ? data.items : []);
-      if (!data.items?.length) setRepoError("مخزنی با این عبارت پیدا نشد.");
-    } catch (error) {
-      setRepoError(error.message || "دریافت اطلاعات ممکن نشد.");
-    } finally {
-      setRepoLoading(false);
-    }
-  };
-
   const addProject = async (event) => {
     event.preventDefault();
     const name = projectForm.name.trim();
@@ -450,17 +406,7 @@ export default function App() {
       setToast("نام پروژه را وارد کن.");
       return;
     }
-    let repositoryUrl = "";
-    if (projectForm.url.trim()) {
-      try {
-        const url = new URL(projectForm.url.trim());
-        if (url.hostname.toLowerCase() !== "github.com" || url.pathname.split("/").filter(Boolean).length < 2) throw new Error();
-        repositoryUrl = url.origin + url.pathname.replace(/\/+$/, "").replace(/\.git$/i, "");
-      } catch {
-        setToast("نشانی باید یک مخزن معتبر GitHub باشد.");
-        return;
-      }
-    }
+    const repositoryUrl = "";
     try {
       const row = await createOwnedRow(TABLES.projects, user.$id, {
         name: name.slice(0, 128),
@@ -471,30 +417,9 @@ export default function App() {
         isPinned: false
       });
       setWorkspace((current) => ({ ...current, projects: [row, ...current.projects] }));
-      setProjectForm({ name: "", description: "", url: "", language: "" });
+      setProjectForm({ name: "", description: "", language: "" });
       setProjectDialog(false);
       setToast("پروژه در فضای ابری ذخیره شد.");
-    } catch (error) {
-      setToast(errorMessage(error));
-    }
-  };
-
-  const saveGitHubProject = async (repo) => {
-    if (projects.some((item) => item.repositoryUrl === repo.html_url)) {
-      setToast("این مخزن قبلاً به فهرستت اضافه شده است.");
-      return;
-    }
-    try {
-      const row = await createOwnedRow(TABLES.projects, user.$id, {
-        name: repo.full_name.slice(0, 128),
-        description: (repo.description || "بدون توضیح").slice(0, 16000),
-        repositoryUrl: repo.html_url,
-        language: (repo.language || "").slice(0, 64),
-        visibility: "private",
-        isPinned: false
-      });
-      setWorkspace((current) => ({ ...current, projects: [row, ...current.projects] }));
-      setToast("مخزن در فهرست ابری پروژه‌ها ذخیره شد.");
     } catch (error) {
       setToast(errorMessage(error));
     }
@@ -592,19 +517,6 @@ export default function App() {
     }
   };
 
-  const commitToGit = async () => {
-    setGitBusy(true);
-    try {
-      const result = await commitWorkspaceFile(editorFileName, challengeCode, gitMessage, { name: user.name, email: user.email });
-      setGitHistory(result.log);
-      setToast("Commit محلی ثبت شد: " + result.sha.slice(0, 7));
-    } catch (error) {
-      setToast("ثبت Commit انجام نشد: " + errorMessage(error));
-    } finally {
-      setGitBusy(false);
-    }
-  };
-
   const updateProfile = async (event) => {
     event.preventDefault();
     setProfileBusy(true);
@@ -686,7 +598,7 @@ export default function App() {
         <section className="surface-card dashboard-main-card">
           <div className="card-heading"><div><span className="eyebrow">شروع سریع</span><h3>امروز روی چه چیزی کار کنیم؟</h3></div><Sparkles size={18} /></div>
           <div className="quick-grid">
-            <button className="quick-action" onClick={() => navigate("repositories")}><span className="quick-icon violet"><Github size={19} /></span><strong>جست‌وجوی مخزن</strong><small>پروژه‌های عمومی GitHub</small><ArrowLeft size={15} /></button>
+            <button className="quick-action" onClick={() => navigate("repositories")}><span className="quick-icon violet"><FolderGit2 size={19} /></span><strong>پروژه‌ها و مخزن‌ها</strong><small>فضای مستقل IRAKODE</small><ArrowLeft size={15} /></button>
             <button className="quick-action" onClick={() => navigate("challenges")}><span className="quick-icon amber"><Trophy size={19} /></span><strong>حل یک تمرین</strong><small>تمرین‌های برنامه‌نویسی</small><ArrowLeft size={15} /></button>
             <button className="quick-action" onClick={() => navigate("toolbox")}><span className="quick-icon cyan"><Wrench size={19} /></span><strong>استفاده از ابزارها</strong><small>JSON، Base64 و بیشتر</small><ArrowLeft size={15} /></button>
             <button className="quick-action" onClick={() => navigate("learning")}><span className="quick-icon green"><GraduationCap size={19} /></span><strong>ادامهٔ یادگیری</strong><small>مسیرهای آموزشی</small><ArrowLeft size={15} /></button>
@@ -707,43 +619,38 @@ export default function App() {
 
   const renderRepositories = () => (
     <>
-      <PageHeader eyebrow="کد و همکاری" title="مخزن‌ها و پروژه‌ها" description="پروژه‌های شخصی‌ات را در فضای ابری نگه دار و مخزن‌های عمومی GitHub را به‌صورت زنده جست‌وجو کن." actions={<button className="button button-primary" onClick={() => setProjectDialog(true)}><Plus size={16} /> افزودن پروژه</button>} />
-      <section className="surface-card repo-search-panel">
-        <div className="card-heading"><div><span className="eyebrow">کشف متن‌باز</span><h3>جست‌وجوی مخزن‌های عمومی</h3></div><Github size={21} /></div>
-        <form className="search-form" onSubmit={searchGitHub}>
-          <label className="field-with-icon"><Search size={17} /><input value={repoQuery} onChange={(event) => setRepoQuery(event.target.value)} placeholder="مثلاً react language:typescript" /></label>
-          <button className="button button-primary" type="submit" disabled={repoLoading}>{repoLoading ? <RefreshCw className="spin" size={16} /> : <Search size={16} />} جست‌وجو در GitHub</button>
-        </form>
-        <div className="search-examples"><span>جست‌وجوهای پیشنهادی:</span><button onClick={() => setRepoQuery("next.js language:typescript")}>Next.js</button><button onClick={() => setRepoQuery("django language:python")}>Django</button><button onClick={() => setRepoQuery("vite stars:>1000")}>Vite محبوب</button></div>
-        {repoError && <div className="inline-message"><CircleHelp size={15} />{repoError}</div>}
-        {repoLoading && <div className="loading-line"><span /> در حال دریافت نتایج از GitHub…</div>}
-        {repoResults.length > 0 && <div className="github-results">
-          <div className="subsection-title"><strong>نتایج جست‌وجو</strong><span>{repoResults.length.toLocaleString("fa-IR")} مخزن</span></div>
-          {repoResults.map((repo) => <article className="github-result" key={repo.id}>
-            <div className="repo-result-icon"><Github size={18} /></div>
-            <div className="repo-result-info"><a href={repo.html_url} target="_blank" rel="noreferrer">{repo.full_name} <ExternalLink size={12} /></a><p>{repo.description || "این مخزن توضیحی ثبت نکرده است."}</p><div className="repo-result-meta"><span><Star size={13} /> {Number(repo.stargazers_count || 0).toLocaleString("en-US")}</span><span>{repo.language || "زبان نامشخص"}</span><span>{repo.license?.spdx_id || "مجوز ثبت‌نشده"}</span></div></div>
-            <button className="button button-secondary button-small" onClick={() => saveGitHubProject(repo)}><Plus size={14} /> ذخیره در فهرست</button>
-          </article>)}
-        </div>}
+      <PageHeader eyebrow="فضای کد مستقل" title="پروژه‌ها و مخزن‌های من" description="فضای مستقل میزبانی کد IRAKODE؛ بدون واردکردن حساب یا مخزن از GitHub." actions={<button className="button button-primary" onClick={() => setProjectDialog(true)}><Plus size={16} /> افزودن پروژه</button>} />
+      <section className="surface-card repo-server-card">
+        <div className="repo-server-top">
+          <span className="repo-server-icon"><FolderGit2 size={22}/></span>
+          <div><span className="eyebrow">IRAKODE REPOSITORY SERVER</span><h2>سرور مخزن اختصاصی</h2></div>
+          <span className="repo-server-status">در حال راه‌اندازی</span>
+        </div>
+        <p>مخزن مستقل باید روی سرور پایدار خودش نگه‌داری شود و عملیات واقعی Git مثل Clone، Fetch، Push، Pull، Branch و Commit را ارائه کند. این بخش دیگر به GitHub وصل نمی‌شود و Commit محلی مرورگر نیز حذف شده تا تاریخچهٔ غیرواقعی نشان داده نشود.</p>
+        <div className="repo-server-capabilities">
+          <span><Check size={14}/> حساب‌ها و احراز هویت IRAKODE</span>
+          <span><Check size={14}/> فهرست پروژه‌های ابری</span>
+          <span><Clock3 size={14}/> Git Remote و ذخیره‌سازی دائمی در مرحلهٔ بعد</span>
+        </div>
       </section>
       <section className="content-section">
-        <div className="section-title-row"><div><span className="eyebrow">پایگاه دادهٔ من</span><h2>پروژه‌های من</h2></div><span className="count-pill">{projects.length.toLocaleString("fa-IR")} مورد</span></div>
+        <div className="section-title-row"><div><span className="eyebrow">فضای کاری تو</span><h2>پروژه‌های من</h2></div><span className="count-pill">{projects.length.toLocaleString("fa-IR")} مورد</span></div>
         {projects.length ? <div className="project-list">
           {projects.map((item) => <article className="project-card" key={item.$id}>
             <span className="project-icon"><FolderGit2 size={19} /></span>
             <div className="project-info"><strong>{item.name}</strong><p>{item.description || "بدون توضیح"}</p><small>{item.language || "زبان نامشخص"} · {formatDate(item.$createdAt)}</small></div>
-            <div className="project-actions">{item.repositoryUrl && <a className="icon-action" href={item.repositoryUrl} target="_blank" rel="noreferrer" aria-label="باز کردن مخزن"><ExternalLink size={16} /></a>}<button className="icon-action danger" onClick={() => deleteProject(item.$id)} aria-label="حذف از فهرست"><X size={16} /></button></div>
+            <div className="project-actions"><button className="icon-action danger" onClick={() => deleteProject(item.$id)} aria-label="حذف پروژه"><X size={16} /></button></div>
           </article>)}
-        </div> : <EmptyState icon={FolderGit2} title="فهرست پروژه‌ها خالی است" description="یک پروژه به‌صورت دستی اضافه کن یا از نتایج GitHub آن را ذخیره کن." action={<button className="button button-primary" onClick={() => setProjectDialog(true)}><Plus size={15} /> افزودن اولین پروژه</button>} />}
+        </div> : <EmptyState icon={FolderGit2} title="هنوز پروژه‌ای نساخته‌ای" description="می‌توانی پروژه‌هایت را ثبت کنی؛ بعد از راه‌اندازی Git Server هر پروژه می‌تواند مخزن مستقل و قابل Clone داشته باشد." action={<button className="button button-primary" onClick={() => setProjectDialog(true)}><Plus size={15} /> ساخت اولین پروژه</button>} />}
       </section>
-      <div className="local-notice"><ShieldCheck size={16} /><span>فهرست پروژه‌ها در Appwrite ذخیره می‌شود. برای ساخت یا مدیریت خود مخزن، GitHub را باز کن.</span><a href="https://github.com/new" target="_blank" rel="noreferrer">ساخت مخزن در GitHub <ExternalLink size={13} /></a></div>
+      <div className="local-notice"><ShieldCheck size={16} /><span>اطلاعات فعلی پروژه‌ها در Appwrite ذخیره می‌شوند. فایل‌های Git و تاریخچهٔ Commit تا اتصال سرور مستقل ساخته نمی‌شوند.</span></div>
     </>
   );
 
   const renderChallenges = () => (
     <>
       <PageHeader eyebrow="تمرین و سنجش مهارت" title="چالش‌های برنامه‌نویسی" description="از میان ۲۰۰ مسئله انتخاب کن، فایل منبع را وارد کن یا در ویرایشگر چندزبانه کدنویسی کن." actions={<button className="button button-primary" onClick={() => setPublishDialog(true)}><Plus size={16}/> انتشار تمرین یا آموزش</button>} />
-      <div className="challenge-stats-strip"><span><Trophy size={17}/><b>۲۰۰</b> تمرین آماده</span><span><Code2 size={17}/> پنج زبان برنامه‌نویسی</span><span><Layers3 size={17}/> Git محلی و تاریخچهٔ Commit</span></div>
+      <div className="challenge-stats-strip"><span><Trophy size={17}/><b>۲۰۰</b> تمرین آماده</span><span><Code2 size={17}/> پنج زبان برنامه‌نویسی</span><span><Layers3 size={17}/> مخزن Git مستقل در حال راه‌اندازی</span></div>
       <div className="challenge-layout">
         <section className="surface-card challenge-list-card">
           <div className="card-heading"><div><span className="eyebrow">بانک تمرین</span><h3>انتخاب تمرین</h3></div><Trophy size={19}/></div>
@@ -770,10 +677,8 @@ export default function App() {
             <div className="answer-actions"><span>کد و فایل منبع در حساب ابری ذخیره می‌شود. اجرای ایزوله و داوری درصدی هنوز به Runner متصل نشده است.</span><button className="button button-primary" type="submit" disabled={challengeBusy}>{challengeBusy ? <LoaderCircle size={15} className="spin"/> : <Check size={15}/>} ذخیرهٔ پاسخ</button></div>
           </form>
           <section className="git-commit-panel">
-            <div className="git-panel-heading"><span><GitHub size={16}/><b>Git محلی</b></span><small>Repository روی همین مرورگر</small></div>
-            <div className="git-commit-form"><input value={gitMessage} onChange={(event)=>setGitMessage(event.target.value)} placeholder="پیام Commit" maxLength={180}/><button type="button" className="button button-secondary" onClick={commitToGit} disabled={gitBusy || !challengeCode.trim() || !gitMessage.trim()}>{gitBusy ? <LoaderCircle size={15} className="spin"/> : <CheckCircle2 size={15}/>} ثبت Commit</button></div>
-            <p className="git-local-note">Commitها در فضای ذخیره‌سازی محلی مرورگر نگه‌داری می‌شوند. Push/Pull با GitHub تا زمان اتصال OAuth و سرویس واسط امن فعال نیست.</p>
-            {gitHistory.length > 0 && <div className="git-history-list"><strong>تاریخچهٔ آخرین Commitها</strong>{gitHistory.slice(0,5).map((entry)=><div key={entry.oid}><code>{entry.oid.slice(0,7)}</code><span>{entry.message}</span><time>{formatDate(entry.date)}</time></div>)}</div>}
+            <div className="git-panel-heading"><span><FolderGit2 size={16}/><b>Git Server مستقل IRAKODE</b></span><small>بدون اتصال به GitHub</small></div>
+            <p className="git-local-note">ارسال واقعی Commit از این ویرایشگر بعد از آماده‌شدن سرور مخزن فعال می‌شود. در حال حاضر کد پاسخ تمرین در حساب IRAKODE ذخیره می‌شود، اما آن را به‌اشتباه Commit یا مخزن Git نمی‌نامیم.</p>
           </section>
           <div className="judge-status-panel"><ShieldCheck size={17}/><div><b>وضعیت داوری</b><span>برای نمایش درصد واقعی، کد باید در sandbox ایزوله با تست‌های مخفی اجرا شود. این نسخه نتیجهٔ ساختگی تولید نمی‌کند.</span></div><span className="status-unavailable">Runner موردنیاز</span></div>
           <div className="submission-history"><div className="subsection-title"><strong>ارسال‌های قبلی این تمرین</strong><span>{submissions.filter((item) => item.challengeId === currentChallenge.id).length.toLocaleString("fa-IR")} ارسال</span></div>
@@ -941,7 +846,7 @@ export default function App() {
         </nav>
         <div className="sidebar-bottom">
           <div className="sidebar-help"><span className="help-icon"><CircleHelp size={17} /></span><div><strong>اتصال ابری فعال است</strong><small>داده‌ها در حساب تو ذخیره می‌شوند</small></div></div>
-          <a className="github-link" href="https://github.com/hirad990/irakode" target="_blank" rel="noreferrer"><Github size={16} /> مخزن پروژه در GitHub <ExternalLink size={12} /></a>
+          <div className="repo-server-note"><FolderGit2 size={16} /> سرور مخزن مستقل IRAKODE</div>
           <div className="sidebar-footer"><span>IRAKODE</span><span>نسخهٔ ۰٫۳٫۰</span></div>
         </div>
       </aside>
@@ -964,7 +869,7 @@ export default function App() {
           {pageError && <div className="global-error"><InfoIcon />{pageError}<button onClick={refreshWorkspace}>تلاش دوباره</button></div>}
           {renderPage()}
         </main>
-        <footer className="app-footer"><Brand small /><span>ساخته‌شده برای ساختن، یادگرفتن و همکاری.</span><a href="https://github.com/hirad990/irakode" target="_blank" rel="noreferrer">کد منبع <ExternalLink size={12} /></a></footer>
+        <footer className="app-footer"><Brand small /><span>ساخته‌شده برای ساختن، یادگرفتن و همکاری.</span></footer>
       </div>
 
       {commandOpen && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setCommandOpen(false); }}>
@@ -984,7 +889,6 @@ export default function App() {
             <label>نام پروژه<input required autoFocus value={projectForm.name} onChange={(event) => setProjectForm((current) => ({ ...current, name: event.target.value }))} placeholder="مثلاً ابزار مدیریت کارها" maxLength={128} /></label>
             <label>توضیح کوتاه<input value={projectForm.description} onChange={(event) => setProjectForm((current) => ({ ...current, description: event.target.value }))} placeholder="این پروژه چه کاری انجام می‌دهد؟" maxLength={1000} /></label>
             <label>زبان یا فناوری<input value={projectForm.language} onChange={(event) => setProjectForm((current) => ({ ...current, language: event.target.value }))} placeholder="مثلاً TypeScript" maxLength={64} /></label>
-            <label>نشانی مخزن GitHub <span className="optional-label">اختیاری</span><input dir="ltr" value={projectForm.url} onChange={(event) => setProjectForm((current) => ({ ...current, url: event.target.value }))} placeholder="https://github.com/owner/repository" /></label>
             <div className="dialog-note"><ShieldCheck size={15} /> این مورد در پایگاه دادهٔ Appwrite و فقط برای حساب تو ذخیره می‌شود.</div>
             <div className="dialog-actions"><button type="button" className="button button-secondary" onClick={() => setProjectDialog(false)}>انصراف</button><button className="button button-primary" type="submit"><Plus size={15} /> ذخیرهٔ پروژه</button></div>
           </form>

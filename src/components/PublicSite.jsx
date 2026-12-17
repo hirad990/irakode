@@ -36,8 +36,11 @@ export default function PublicSite({ view = "home", onNavigate, onLogin }) {
         <main className="public-main">
           <div className="public-heading"><span className="eyebrow">بانک تمرین</span><h1>۲۰۰ مسئله برای تمرین واقعی</h1><p>از مبانی رشته و آرایه تا ساختمان داده، الگوریتم، ماتریس و شی‌گرایی. تمرین‌ها برای پنج زبان برنامه‌نویسی دسته‌بندی شده‌اند.</p></div>
           <label className="public-search"><Search size={18}/><input value={query} onChange={(event)=>setQuery(event.target.value)} placeholder="جست‌وجو در عنوان، موضوع یا زبان..."/></label>
-          <div className="public-exercise-count">{visibleExercises.length.toLocaleString("fa-IR")} تمرین از {CHALLENGES.length.toLocaleString("fa-IR")} تمرین</div>
+          <div className="public-exercise-count">{visibleExercises.length.toLocaleString("fa-IR")} تمرین از {CHALLENGES.length.toLocaleString("fa-IR")} تمرین پایه</div>
           <div className="public-exercise-grid">{visibleExercises.map((item)=> <article className="public-exercise-card" key={item.id}><div><span className="public-topic">{item.topic}</span><span className="public-level">{item.level}</span></div><h3>{item.title}</h3><p>{item.description}</p><small>{item.language} · {item.time}</small><button onClick={onLogin}>ورود برای حل تمرین <ArrowLeft size={14}/></button></article>)}</div>
+          <section className="public-community-section"><div className="section-title-row"><div><span className="eyebrow">از طرف برنامه‌نویسان</span><h2>تمرین‌های منتشرشده توسط جامعه</h2></div><span className="count-pill">{published.filter((item)=>item.contentType==="challenge").length.toLocaleString("fa-IR")} مورد</span></div>
+            {published.filter((item)=>item.contentType==="challenge" && item.visibility==="public").length ? <div className="public-exercise-grid">{published.filter((item)=>item.contentType==="challenge" && item.visibility==="public").map((item)=><article className="public-exercise-card" key={item.$id}><span className="public-topic">{item.language || "چندزبانه"} · {item.difficulty || "مقدماتی"}</span><h3>{item.title}</h3><p>{item.summary}</p><small>نویسنده: {item.authorName}</small><button onClick={onLogin}>ورود برای حل تمرین <ArrowLeft size={14}/></button></article>)}</div> : <div className="public-empty public-empty-inline"><BookOpen size={20}/><span>هنوز تمرین تازه‌ای از جامعه منتشر نشده است.</span></div>}
+          </section>
         </main>
       ) : view === "public-tutorials" ? (
         <main className="public-main">

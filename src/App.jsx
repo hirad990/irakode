@@ -370,6 +370,7 @@ export default function App() {
   useEffect(() => {
     if (!user) {
       setWorkspace(EMPTY_WORKSPACE);
+      setRepositories([]);
       setSyncing(false);
       return undefined;
     }
@@ -389,12 +390,15 @@ export default function App() {
       })
       .catch((error) => { if (active) setPageError(errorMessage(error)); })
       .finally(() => { if (active) setSyncing(false); });
+    loadRepositories();
     return () => { active = false; };
   }, [user?.$id]);
 
   useEffect(() => {
-    document.title = activeNav.label + " | ایراکد";
-  }, [activeNav.label]);
+    document.title = (view === "repository-detail" && selectedRepository
+      ? selectedRepository.owner + "/" + selectedRepository.name
+      : activeNav.label) + " | IRAKODE";
+  }, [activeNav.label, view, selectedRepository?.owner, selectedRepository?.name]);
 
   useEffect(() => {
     if (!toast) return undefined;
@@ -406,8 +410,187 @@ export default function App() {
     setView(id);
     setMobileSidebar(false);
     setCommandOpen(false);
+    setSelectedRepository(null);
     window.location.hash = id;
     window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const loadRepositories = async () => {
+    setRepoLoading(true);
+    setRepoError("");
+    try {
+      const data = await platformApi.listRepositories();
+      setRepositories(data.repositories || []);
+    } catch (error) {
+      setRepoError(error.message);
+      setRepositories([]);
+    } finally {
+      setRepoLoading(false);
+    }
+  };
+
+  const openRepository = async (repo) => {
+    const owner = repo.owner || repo.owner?.login;
+    const name = repo.name;
+    if (!owner || !name) return;
+    setSelectedRepository({ owner, name });
+    setRepositoryTab("code");
+    setRepositoryPath("");
+    setRepositoryFile(null);
+    setRepositoryBusy(true);
+    setRepoError("");
+    setView("repository-detail");
+    window.location.hash = "repo/" + encodeURIComponent(owner) + "/" + encodeURIComponent(name);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    try {
+      const [detail, branchResult, contents, commits] = await Promise.all([
+        platformApi.getRepository(owner, name),
+        platformApi.getBranches(owner, name),
+        platformApi.getContents(owner, name, "", repo.default_branch || repo.defaultBranch || "main"),
+        platformApi.getCommits(owner, name, repo.default_branch || repo.defaultBranch || "main")
+      ]);
+      setRepositoryDetail(detail.repository || detail);
+      setRepositoryBranches(branchResult.branches || []);
+      setRepositoryFiles(Array.isArray(contents.contents) ? contents.contents : contents.contents ? [contents.contents] : []);
+      setRepositoryCommits(commits.commits || []);
+      setRepositoryBranch(repo.default_branch || repo.defaultBranch || detail.default_branch || "main");
+    } catch (error) {
+      setRepoError(error.message);
+      setRepositoryDetail(null);
+    } finally {
+      setRepositoryBusy(false);
+    }
+  };
+
+  const createRepository = async (event) => {
+    event.preventDefault();
+    setRepoError("");
+    setRepoLoading(true);
+    try {
+      const result = await platformApi.createRepository(repoForm);
+      setRepoDialog(false);
+      setRepoForm({ name: "", description: "", visibility: "private", defaultBranch: "main", initializeReadme: true, gitignore: "", license: "" });
+      await loadRepositories();
+      if (result.repository) await openRepository(result.repository);
+      setToast("مخزن مستقل IRAKODE ساخته شد.");
+    } catch (error) {
+      setRepoError(error.message);
+    } finally {
+      setRepoLoading(false);
+    }
+  };
+
+  const changeRepositoryTab = async (tab) => {
+    if (!selectedRepository) return;
+    setRepositoryTab(tab);
+    setRepositoryFile(null);
+    setRepositoryBusy(true);
+    setRepoError("");
+    const { owner, name } = selectedRepository;
+    try {
+      if (tab === "code") {
+        const contents = await platformApi.getContents(owner, name, repositoryPath, repositoryBranch);
+        setRepositoryFiles(Array.isArray(contents.contents) ? contents.contents : contents.contents ? [contents.contents] : []);
+      } else if (tab === "commits") {
+        const commits = await platformApi.getCommits(owner, name, repositoryBranch);
+        setRepositoryCommits(commits.commits || []);
+      } else if (tab === "issues") {
+        const issues = await platformApi.getIssues(owner, name, "all");
+        setRepositoryIssues(issues.issues || []);
+      } else if (tab === "pulls") {
+        const pulls = await platformApi.getPulls(owner, name);
+        setRepositoryPulls(pulls.pulls || []);
+      } else if (tab === "releases") {
+        const releases = await platformApi.getReleases(owner, name);
+        setRepositoryReleases(releases.releases || []);
+      }
+    } catch (error) {
+      setRepoError(error.message);
+    } finally {
+      setRepositoryBusy(false);
+    }
+  };
+
+  const changeRepositoryBranch = async (branch) => {
+    if (!selectedRepository) return;
+    setRepositoryBranch(branch);
+    setRepositoryPath("");
+    setRepositoryFile(null);
+    setRepositoryBusy(true);
+    try {
+      const [contents, commits] = await Promise.all([
+        platformApi.getContents(selectedRepository.owner, selectedRepository.name, "", branch),
+        platformApi.getCommits(selectedRepository.owner, selectedRepository.name, branch)
+      ]);
+      setRepositoryFiles(Array.isArray(contents.contents) ? contents.contents : contents.contents ? [contents.contents] : []);
+      setRepositoryCommits(commits.commits || []);
+    } catch (error) {
+      setRepoError(error.message);
+    } finally {
+      setRepositoryBusy(false);
+    }
+  };
+
+  const openRepositoryFile = async (item) => {
+    if (!selectedRepository) return;
+    if (item.type === "dir") {
+      const nextPath = [repositoryPath, item.name].filter(Boolean).join("/");
+      setRepositoryPath(nextPath);
+      setRepositoryBusy(true);
+      try {
+        const result = await platformApi.getContents(selectedRepository.owner, selectedRepository.name, nextPath, repositoryBranch);
+        setRepositoryFiles(Array.isArray(result.contents) ? result.contents : result.contents ? [result.contents] : []);
+      } catch (error) {
+        setRepoError(error.message);
+      } finally {
+        setRepositoryBusy(false);
+      }
+      return;
+    }
+    try {
+      const result = await platformApi.getContents(selectedRepository.owner, selectedRepository.name, item.path, repositoryBranch);
+      const file = result.contents || result;
+      let text = "";
+      try {
+        const binary = atob(String(file.content || "").replace(/\\s/g, ""));
+        const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+        text = new TextDecoder("utf-8").decode(bytes);
+      } catch {
+        text = "نمایش این فایل متنی ممکن نیست.";
+      }
+      setRepositoryFile({ ...file, text });
+    } catch (error) {
+      setRepoError(error.message);
+    }
+  };
+
+  const createRepositoryIssue = async (event) => {
+    event.preventDefault();
+    if (!selectedRepository) return;
+    setIssueBusy(true);
+    try {
+      await platformApi.createIssue(selectedRepository.owner, selectedRepository.name, issueForm);
+      setIssueForm({ title: "", body: "" });
+      setIssueDialog(false);
+      await changeRepositoryTab("issues");
+      setToast("Issue ثبت شد.");
+    } catch (error) {
+      setRepoError(error.message);
+    } finally {
+      setIssueBusy(false);
+    }
+  };
+
+  const showGitCredentials = async () => {
+    setGitCredentialsBusy(true);
+    try {
+      const data = await platformApi.getGitCredentials();
+      setGitCredentials(data);
+    } catch (error) {
+      setRepoError(error.message);
+    } finally {
+      setGitCredentialsBusy(false);
+    }
   };
 
   const refreshWorkspace = async () => {
@@ -843,6 +1026,7 @@ export default function App() {
   const renderPage = () => {
     switch (view) {
       case "repositories": return renderRepositories();
+      case "repository-detail": return renderRepositoryDetail();
       case "challenges": return renderChallenges();
       case "learning": return renderLearning();
       case "toolbox": return renderToolbox();

@@ -51,12 +51,13 @@ export async function deleteOwnedRow(tableId, rowId) {
 
 export async function loadWorkspace(user) {
   const userId = user.$id;
-  const [profiles, projects, submissions, progress, posts] = await Promise.all([
+  const [profiles, projects, submissions, progress, posts, publishedContent] = await Promise.all([
     listOwnedRows(TABLES.profiles, userId, 5),
     listOwnedRows(TABLES.projects, userId),
     listOwnedRows(TABLES.submissions, userId),
     listOwnedRows(TABLES.learningProgress, userId),
-    listPublicPosts()
+    listPublicPosts(),
+    listPublicContent()
   ]);
 
   let profile = profiles[0] || null;
@@ -77,7 +78,7 @@ export async function loadWorkspace(user) {
     }
   }
 
-  return { profile, projects, submissions, progress, posts };
+  return { profile, projects, submissions, progress, posts, publishedContent };
 }
 
 export async function saveProfile(user, profile, existingRowId) {
@@ -152,4 +153,38 @@ export async function deleteCommunityPost(rowId) {
 
 export function isOwnedBy(row, userId) {
   return Boolean(row && userId && row.userId === userId);
+}
+
+export async function listPublicContent(limit = 100) {
+  return listRows(TABLES.publishedContent, [
+    Query.equal("visibility", "public"),
+    Query.orderDesc("$createdAt"),
+    Query.limit(limit)
+  ]);
+}
+
+export async function createPublishedContent(user, payload) {
+  const title = String(payload.title || "").trim();
+  const summary = String(payload.summary || "").trim();
+  const body = String(payload.body || "").trim();
+  if (!title || !summary || !body) throw new Error("عنوان، توضیح کوتاه و متن محتوا الزامی است.");
+  return tablesDB.createRow({
+    databaseId: db,
+    tableId: TABLES.publishedContent,
+    rowId: ID.unique(),
+    data: {
+      userId: user.$id,
+      authorName: String(user.name || "توسعه‌دهنده").slice(0, 128),
+      contentType: payload.contentType === "tutorial" ? "tutorial" : "challenge",
+      title: title.slice(0, 160),
+      summary: summary.slice(0, 2000),
+      body: body.slice(0, 50000),
+      language: String(payload.language || "").slice(0, 32),
+      difficulty: String(payload.difficulty || "مقدماتی").slice(0, 24),
+      starterCode: String(payload.starterCode || "").slice(0, 12000),
+      testCases: "[]",
+      visibility: "public"
+    },
+    permissions: publicPostPermissions(user.$id)
+  });
 }

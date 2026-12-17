@@ -565,3 +565,157 @@ body { font-size: 15px; }
 .repo-server-capabilities svg { color:var(--green); }
 .repo-server-note { padding:10px 12px; border:1px solid var(--line-soft); border-radius:8px; }
 @media (max-width:560px) { .repo-server-card { padding:15px; } .repo-server-status { margin-right:0; } }
+
+
+/* IRAKODE product UI refresh: calm surfaces, restrained accent, no glow styling. */
+:root {
+  --accent: #6487b5;
+  --accent-strong: #8eadd3;
+  --accent-soft: rgba(100, 135, 181, .12);
+  --cyan: #7d9eaa;
+  --green: #729887;
+  --amber: #b19d75;
+  --red: #bd7d83;
+  --shadow: 0 8px 22px rgba(0,0,0,.12);
+}
+:root[data-theme="light"] {
+  --accent: #496f9e;
+  --accent-strong: #365b89;
+  --accent-soft: rgba(73,111,158,.10);
+  --cyan: #557d8b;
+  --green: #4a8069;
+  --amber: #997744;
+  --red: #a7545c;
+  --shadow: 0 6px 18px rgba(35,48,68,.055);
+}
+body { font-size: 15px; }
+button, .button, .quick-action, .nav-item, .repo-card, .surface-card {
+  transition: background-color .14s ease, border-color .14s ease, color .14s ease, opacity .14s ease !important;
+}
+button:hover, .button:hover, .quick-action:hover, .nav-item:hover { transform: none !important; filter: none !important; }
+.surface-card, .stat-card, .repo-card, .track-card, .auth-card, .form-dialog,
+.command-dialog, .profile-card, .profile-form-card {
+  box-shadow: none !important;
+  border-radius: 9px;
+}
+.app-frame, .main-column, .page-content { background-image: none !important; }
+.welcome-panel {
+  background: #192535 !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  border: 1px solid #2d3b4d;
+  border-radius: 10px;
+}
+.welcome-panel::before, .welcome-panel::after, .welcome-orbit,
+.auth-backdrop-glow, .public-hero::before, .public-hero::after { display:none !important; }
+.welcome-art { filter: none !important; }
+.welcome-symbol { box-shadow:none !important; background:#233348 !important; border:1px solid #3b5068; }
+.welcome-chip { box-shadow:none !important; background:#263749 !important; border:1px solid #40536a; }
+.public-nav { backdrop-filter:none !important; background:#101a27 !important; }
+.public-hero { background-image:none !important; }
+.public-hero h1 em { color:#91a9c8 !important; }
+.public-terminal { transform:none !important; box-shadow:none !important; border-radius:9px !important; }
+.public-floating { position:relative !important; inset:auto !important; box-shadow:none !important; background:#172433 !important; border-radius:7px !important; }
+.public-hero-visual { display:flex !important; flex-direction:column; align-items:center; gap:10px; }
+.public-kicker { border-radius:7px !important; }
+.repo-server-card, .repo-toolbar, .repo-detail-content, .repo-card, .git-credentials-panel {
+  border-radius:9px !important;
+  box-shadow:none !important;
+  background:var(--panel) !important;
+  border:1px solid var(--line) !important;
+}
+.repo-mode-tabs { display:flex; align-items:center; gap:4px; padding:4px; border:1px solid var(--line-soft); border-radius:7px; background:var(--panel-soft); }
+.repo-mode-tabs button { display:flex; align-items:center; gap:8px; min-height:34px; padding:0 12px; border:0; border-radius:5px; color:var(--muted); background:transparent; cursor:pointer; font-size:12px; }
+.repo-mode-tabs button.active { color:var(--text-strong); background:var(--panel-raised); box-shadow:inset 0 0 0 1px var(--line); }
+.repo-mode-tabs b { font-size:10px; font-weight:600; }
+.repo-toolbar { padding:13px; margin-bottom:22px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; }
+.repo-toolbar-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px; flex:1; justify-content:flex-end; }
+.repo-search-field { min-width:min(280px,100%); max-width:430px; height:40px; display:flex; align-items:center; gap:8px; padding:0 11px; border:1px solid var(--line); border-radius:7px; color:var(--subtle); background:var(--panel-soft); }
+.repo-search-field input { flex:1; min-width:0; border:0; outline:0; color:var(--text); background:transparent; font-size:12px; }
+.repo-list-heading { display:flex; align-items:flex-end; justify-content:space-between; margin:18px 0 14px; }
+.repo-list-heading h2 { margin:3px 0 0; color:var(--text-strong); font-size:19px; }
+.repo-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.repo-card { padding:16px; min-width:0; }
+.repo-card-head { display:flex; align-items:flex-start; gap:10px; }
+.repo-card-icon { width:36px; height:36px; display:grid; place-items:center; flex:0 0 auto; border:1px solid var(--line); border-radius:7px; color:var(--accent-strong); background:var(--panel-soft); }
+.repo-card-title { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+.repo-card-title button { width:max-content; max-width:100%; overflow:hidden; padding:0; border:0; color:var(--accent-strong); background:transparent; font-size:15px; font-weight:700; text-overflow:ellipsis; white-space:nowrap; cursor:pointer; }
+.repo-card-title small { color:var(--subtle); font:11px "IBM Plex Mono",monospace; direction:ltr; text-align:right; }
+.repo-visibility { display:inline-flex; flex:0 0 auto; align-items:center; gap:4px; padding:4px 7px; border:1px solid var(--line-soft); border-radius:5px; color:var(--muted); font-size:10px; white-space:nowrap; }
+.repo-visibility.private { color:var(--amber); }
+.repo-card > p { min-height:38px; margin:13px 0; color:var(--muted); font-size:12px; line-height:1.9; }
+.repo-card-meta { display:flex; flex-wrap:wrap; gap:10px 14px; padding:10px 0; border-top:1px solid var(--line-soft); color:var(--subtle); }
+.repo-card-meta span, .repo-stats-row span { display:inline-flex; align-items:center; gap:5px; font-size:10px; }
+.repo-card-actions { display:flex; align-items:center; gap:7px; padding-top:10px; }
+.repo-card-actions .button { margin-left:auto; }
+.repo-detail-top { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; padding:6px 0 15px; }
+.repo-back { display:inline-flex; align-items:center; gap:5px; margin-bottom:12px; }
+.repo-detail-title { display:flex; align-items:center; gap:9px; }
+.repo-detail-title h1 { margin:0; color:var(--text-strong); font-size:22px; }
+.repo-detail-title small { display:block; color:var(--subtle); font:11px "IBM Plex Mono",monospace; direction:ltr; text-align:right; }
+.repo-detail-top p { margin:8px 0 0; color:var(--muted); font-size:12px; }
+.repo-detail-actions { display:flex; gap:8px; }
+.repo-stats-row { display:flex; flex-wrap:wrap; gap:15px; padding:11px 0; border-top:1px solid var(--line-soft); color:var(--muted); }
+.repo-detail-tabs { display:flex; gap:3px; overflow-x:auto; margin:4px 0 0; border-bottom:1px solid var(--line); }
+.repo-detail-tabs button { display:flex; align-items:center; gap:6px; min-height:41px; padding:0 13px; border:0; border-bottom:2px solid transparent; color:var(--muted); background:transparent; cursor:pointer; font-size:12px; white-space:nowrap; }
+.repo-detail-tabs button.active { color:var(--accent-strong); border-bottom-color:var(--accent); }
+.repo-detail-content { min-height:240px; padding:0; border-top:0 !important; border-radius:0 0 9px 9px !important; }
+.repo-file-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:9px; padding:11px 13px; border-bottom:1px solid var(--line-soft); }
+.repo-file-toolbar > span { margin-right:auto; color:var(--subtle); font:11px "IBM Plex Mono",monospace; }
+.repo-branch-select { display:flex; align-items:center; gap:6px; padding:0 8px; border:1px solid var(--line); border-radius:6px; }
+.repo-branch-select select { height:32px; border:0; outline:0; color:var(--text); background:transparent; font-size:11px; }
+.repo-file-list button { width:100%; min-height:44px; display:flex; align-items:center; gap:10px; padding:0 13px; border:0; border-bottom:1px solid var(--line-soft); color:var(--text); background:transparent; cursor:pointer; text-align:right; }
+.repo-file-list button:hover { background:var(--panel-soft); }
+.repo-file-list button > span { display:flex; align-items:center; gap:9px; flex:1; }
+.repo-file-list button > span svg { color:var(--accent-strong); }
+.repo-file-list b { font-size:12px; font-weight:500; }
+.repo-file-list small { color:var(--subtle); font-size:10px; }
+.repo-file-viewer { padding:12px; }
+.repo-file-viewer > div:first-child { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:3px 0 12px; }
+.repo-file-viewer > div:first-child > span { display:flex; align-items:center; gap:7px; color:var(--text); font:12px "IBM Plex Mono",monospace; direction:ltr; }
+.repo-file-viewer pre { max-height:70vh; overflow:auto; padding:17px; border:1px solid var(--line-soft); border-radius:7px; color:#d5deeb; background:#101722; font:12px/1.8 "IBM Plex Mono",monospace; text-align:left; white-space:pre; }
+.repo-events-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:12px 14px; border-bottom:1px solid var(--line-soft); }
+.repo-events-heading strong { color:var(--text); font-size:13px; }
+.repo-event-list article { min-height:55px; display:flex; align-items:center; gap:10px; padding:10px 14px; border-bottom:1px solid var(--line-soft); }
+.repo-event-list article > div { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+.repo-event-list article strong { color:var(--text); font-size:12px; }
+.repo-event-list article small { color:var(--subtle); font-size:10px; }
+.repo-event-icon { width:31px; height:31px; display:grid; place-items:center; border:1px solid var(--line-soft); border-radius:6px; color:var(--accent-strong); }
+.repo-events { min-height:200px; }
+.repo-events-heading { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:11px 14px; border-bottom:1px solid var(--line-soft); }
+.git-credentials-panel { display:flex; flex-direction:column; gap:9px; padding:14px; margin:12px 0; }
+.git-credentials-panel > div:first-child { display:flex; flex-direction:column; gap:3px; }
+.git-credentials-panel strong { color:var(--text); font-size:13px; }
+.git-credentials-panel small { color:var(--muted); font-size:11px; }
+.git-credentials-panel label { display:flex; flex-direction:column; gap:5px; color:var(--muted); font-size:11px; }
+.git-credentials-panel input { height:36px; padding:0 9px; border:1px solid var(--line); border-radius:6px; color:var(--text); background:var(--panel-soft); font:11px "IBM Plex Mono",monospace; }
+.git-credentials-panel p { margin:0; color:var(--subtle); font-size:10px; }
+.git-credentials-panel code { color:var(--accent-strong); font:10px "IBM Plex Mono",monospace; direction:ltr; }
+.repo-inline-actions { display:flex; align-items:center; gap:9px; }
+.repo-check { display:flex !important; flex-direction:row !important; align-items:center; gap:9px; }
+.repo-check input { width:15px; height:15px; min-height:0; }
+.repo-file-dialog { width:min(940px,calc(100vw - 28px)) !important; max-height:92vh; overflow:auto; }
+.repo-file-dialog .ide-shell { margin:4px 0; }
+.judge-result-card { padding:15px; margin-top:14px; border:1px solid var(--line); border-radius:9px; background:var(--panel); }
+.judge-result-head { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+.judge-result-head h3 { margin:4px 0 0; color:var(--text-strong); font-size:16px; }
+.judge-score { color:var(--accent-strong); font:700 29px "IBM Plex Mono",monospace; }
+.judge-score-track { height:7px; overflow:hidden; margin:12px 0; border-radius:9px; background:var(--panel-soft); }
+.judge-score-track span { display:block; height:100%; border-radius:9px; background:var(--accent); transition:width .25s ease; }
+.judge-result-stats { display:flex; flex-wrap:wrap; gap:12px; color:var(--muted); }
+.judge-result-stats span { display:flex; align-items:center; gap:5px; font-size:11px; }
+.judge-case-list { display:grid; gap:6px; margin-top:13px; }
+.judge-case { display:flex; align-items:center; gap:9px; flex-wrap:wrap; padding:8px 10px; border:1px solid var(--line-soft); border-radius:6px; }
+.judge-case span { display:flex; align-items:center; gap:6px; flex:1; color:var(--text); font-size:11px; }
+.judge-case.accepted span svg { color:var(--green); }
+.judge-case.rejected span svg { color:var(--red); }
+.judge-case b { color:var(--muted); font-size:10px; }
+.judge-case small { flex-basis:100%; color:var(--muted); font:10px/1.7 "IBM Plex Mono",monospace; white-space:pre-wrap; }
+@media (max-width:760px) {
+  .repo-grid { grid-template-columns:1fr; }
+  .repo-toolbar { align-items:stretch; }
+  .repo-toolbar-actions { justify-content:stretch; flex-direction:column; }
+  .repo-search-field { max-width:none; }
+  .repo-detail-top { flex-direction:column; }
+  .repo-detail-tabs button { padding:0 9px; }
+}

@@ -146,10 +146,14 @@ export async function judgeSource(language, sourceCode, testCases) {
   const compileError = cases.some((item) => item.status === "Compilation Error");
   const runtimeError = cases.some((item) => item.status === "Runtime Error");
   const timeLimit = cases.some((item) => item.status === "Time Limit Exceeded");
+  const memoryLimit = cases.some((item) => item.status === "Memory Limit Exceeded");
+  const internalError = cases.some((item) => ["Internal Error", "Exec Format Error", "System Error"].includes(item.status));
   const verdict = passed === total ? "Accepted" :
     compileError ? "Compilation Error" :
     timeLimit ? "Time Limit Exceeded" :
+    memoryLimit ? "Memory Limit Exceeded" :
     runtimeError ? "Runtime Error" :
+    internalError ? "Internal Error" :
     passed > 0 ? "Partial" : "Wrong Answer";
   const executionTimes = cases.map((item) => item.time).filter(Number.isFinite);
   const memories = cases.map((item) => item.memoryKb).filter(Number.isFinite);

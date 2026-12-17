@@ -1,0 +1,23 @@
+name: بررسی ساخت پروژه
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: دریافت کد
+        uses: actions/checkout@v4
+      - name: آماده‌سازی Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: نصب وابستگی‌ها
+        run: npm install
+      - name: ساخت نسخهٔ نهایی
+        run: npm run build

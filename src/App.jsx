@@ -1,4 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
+import CodeWorkspace from "./components/CodeWorkspace.jsx";
+import PublicSite from "./components/PublicSite.jsx";
+import { CHALLENGES, CHALLENGE_TOPICS } from "./data/challenges.js";
+import { commitWorkspaceFile, readWorkspaceHistory } from "./lib/gitRepository.js";
 import {
   Activity, ArrowLeft, ArrowUpLeft, Bell, BookOpen, Braces, Check,
   CheckCircle2, ChevronDown, ChevronLeft, CircleHelp, Clock3, Code2,
@@ -12,9 +16,11 @@ import {
   account, ID, TABLES
 } from "./lib/appwrite";
 import {
-  createCommunityPost, createOwnedRow, deleteCommunityPost, deleteOwnedRow,
+  createCommunityPost, createOwnedRow, createPublishedContent, deleteCommunityPost, deleteOwnedRow,
   isOwnedBy, listOwnedRows, loadWorkspace, saveLearningProgress, saveProfile
 } from "./lib/cloud";
+
+const PUBLIC_ROUTES = ["home", "explore", "public-tutorials", "about", "login"];
 
 const NAV = [
   { id: "dashboard", label: "نمای کلی", icon: LayoutDashboard, group: "فضای کار" },
@@ -26,13 +32,7 @@ const NAV = [
   { id: "profile", label: "پروفایل من", icon: UserRound, group: "حساب کاربری" }
 ];
 
-const CHALLENGES = [
-  { id: "string-count", title: "شمارش واژه‌ها", level: "آسان", time: "۱۵ دقیقه", language: "Python", topic: "رشته‌ها", description: "تابعی بنویس که تعداد تکرار هر واژه را در یک متن محاسبه کند.", prompt: "تابع word_count(text) را پیاده‌سازی کن. خروجی باید یک دیکشنری باشد که کلیدهای آن واژه‌ها و مقدارها تعداد تکرار هر واژه است. تفاوت حروف بزرگ و کوچک را نادیده بگیر.", example: "ورودی: \"Code code is fun\"\nخروجی: {\"code\": 2, \"is\": 1, \"fun\": 1}", starter: "def word_count(text):\n    # کد خودت را اینجا بنویس\n    pass" },
-  { id: "array-rotate", title: "چرخش آرایه", level: "متوسط", time: "۲۵ دقیقه", language: "JavaScript", topic: "آرایه‌ها", description: "عناصر یک آرایه را به اندازهٔ مشخص به سمت راست بچرخان.", prompt: "تابع rotateRight(items, steps) را بنویس. آرایه باید steps خانه به سمت راست بچرخد. ورودی خالی باید بدون خطا مدیریت شود.", example: "ورودی: [1, 2, 3, 4, 5] و steps=2\nخروجی: [4, 5, 1, 2, 3]", starter: "function rotateRight(items, steps) {\n  // کد خودت را اینجا بنویس\n}" },
-  { id: "palindrome", title: "تشخیص متن وارونه‌خوان", level: "آسان", time: "۱۰ دقیقه", language: "Python", topic: "رشته‌ها", description: "بررسی کن آیا یک عبارت از دو سمت یکسان خوانده می‌شود یا نه.", prompt: "تابع is_palindrome(value) را بنویس. فاصله‌ها و بزرگی یا کوچکی حروف نباید در نتیجه اثر بگذارند.", example: "ورودی: \"Never odd or even\"\nخروجی: True", starter: "def is_palindrome(value):\n    # کد خودت را اینجا بنویس\n    pass" },
-  { id: "unique-values", title: "حذف تکراری‌ها", level: "متوسط", time: "۲۰ دقیقه", language: "JavaScript", topic: "آرایه‌ها", description: "یک آرایه بساز که ترتیب اولین حضور عناصر را حفظ کند.", prompt: "تابع unique(items) را پیاده‌سازی کن. از حذف تکراری‌ها مطمئن شو و ترتیب اولین حضور هر عنصر را نگه دار.", example: "ورودی: [3, 1, 3, 2, 1]\nخروجی: [3, 1, 2]", starter: "function unique(items) {\n  // کد خودت را اینجا بنویس\n}" },
-  { id: "binary-search", title: "جست‌وجوی دودویی", level: "پیشرفته", time: "۳۵ دقیقه", language: "Python", topic: "الگوریتم", description: "موقعیت یک مقدار را در آرایهٔ مرتب با جست‌وجوی دودویی پیدا کن.", prompt: "تابع binary_search(values, target) را بنویس. اگر مقدار پیدا نشد، عدد 1- را برگردان. پیچیدگی زمانی باید O(log n) باشد.", example: "ورودی: [1, 4, 7, 9, 12] و target=9\nخروجی: 3", starter: "def binary_search(values, target):\n    # کد خودت را اینجا بنویس\n    pass" }
-];
+// The 200-item exercise bank lives in src/data/challenges.js.
 
 const TRACKS = [
   { id: "web-foundation", title: "مبانی توسعهٔ وب", category: "توسعهٔ وب", level: "مقدماتی", duration: "۶ درس", description: "از ساختار صفحه تا استایل‌دهی و تعامل با جاوااسکریپت.", lessons: ["آشنایی با HTML و ساختار سند", "معناشناسی و دسترس‌پذیری", "مبانی CSS و چیدمان", "واکنش‌گرایی و طراحی موبایل", "مبانی JavaScript در مرورگر", "ساخت یک صفحهٔ تعاملی"] },
@@ -48,7 +48,7 @@ const TOOLS = [
   { id: "contrast", label: "بررسی کنتراست رنگ", icon: Filter, hint: "نسبت کنتراست دو رنگ را برای خوانایی بررسی کن." }
 ];
 
-const EMPTY_WORKSPACE = { profile: null, projects: [], submissions: [], progress: [], posts: [] };
+const EMPTY_WORKSPACE = { profile: null, projects: [], submissions: [], progress: [], posts: [], publishedContent: [] };
 
 function errorMessage(error) {
   const code = error?.code;
@@ -213,7 +213,7 @@ export default function App() {
   const [profileForm, setProfileForm] = useState({ displayName: "", handle: "", bio: "", websiteUrl: "" });
   const [view, setView] = useState(() => {
     const hash = window.location.hash.replace("#", "");
-    return NAV.some((item) => item.id === hash) ? hash : "dashboard";
+    return NAV.some((item) => item.id === hash) || PUBLIC_ROUTES.includes(hash) ? hash : "home";
   });
   const [theme, setTheme] = useState(() => {
     try { return window.localStorage.getItem("irakode.theme.v2") || "dark"; } catch { return "dark"; }
@@ -232,6 +232,14 @@ export default function App() {
   const [challengeFilter, setChallengeFilter] = useState("همه");
   const [selectedChallenge, setSelectedChallenge] = useState(CHALLENGES[0].id);
   const [challengeCode, setChallengeCode] = useState(CHALLENGES[0].starter);
+  const [editorLanguage, setEditorLanguage] = useState(CHALLENGES[0].language);
+  const [editorFileName, setEditorFileName] = useState("main.py");
+  const [gitMessage, setGitMessage] = useState("Save exercise solution");
+  const [gitHistory, setGitHistory] = useState([]);
+  const [gitBusy, setGitBusy] = useState(false);
+  const [publishDialog, setPublishDialog] = useState(false);
+  const [publishBusy, setPublishBusy] = useState(false);
+  const [publishForm, setPublishForm] = useState({ contentType: "challenge", title: "", summary: "", body: "", language: "Python", difficulty: "آسان", starterCode: "" });
   const [challengeBusy, setChallengeBusy] = useState(false);
   const [postText, setPostText] = useState("");
   const [postBusy, setPostBusy] = useState(false);
@@ -244,7 +252,13 @@ export default function App() {
   const [profileBusy, setProfileBusy] = useState(false);
 
   const activeNav = NAV.find((item) => item.id === view) || NAV[0];
-  const currentChallenge = CHALLENGES.find((item) => item.id === selectedChallenge) || CHALLENGES[0];
+  const publishedChallenges = (workspace.publishedContent || []).filter((item) => item.contentType === "challenge" && item.visibility === "public").map((item) => ({
+    id: item.$id, title: item.title, level: item.difficulty || "مقدماتی", time: "منتشرشده توسط کاربر",
+    language: item.language || "Python", topic: "منتشرشده", description: item.summary, prompt: item.body,
+    example: "تمرین ارسالی توسط جامعهٔ ایراکد", starter: item.starterCode || ""
+  }));
+  const challengeItems = [...CHALLENGES, ...publishedChallenges];
+  const currentChallenge = challengeItems.find((item) => item.id === selectedChallenge) || challengeItems[0] || CHALLENGES[0];
   const projects = workspace.projects || [];
   const submissions = workspace.submissions || [];
   const progress = workspace.progress || [];
@@ -256,8 +270,8 @@ export default function App() {
   }, [commandQuery]);
 
   const filteredChallenges = useMemo(() => {
-    return CHALLENGES.filter((item) => challengeFilter === "همه" || item.topic === challengeFilter);
-  }, [challengeFilter]);
+    return challengeItems.filter((item) => challengeFilter === "همه" || item.topic === challengeFilter);
+  }, [challengeFilter, challengeItems]);
 
   const progressMap = useMemo(() => {
     const map = {};
@@ -277,7 +291,7 @@ export default function App() {
   useEffect(() => {
     let active = true;
     account.get()
-      .then((currentUser) => { if (active) setUser(currentUser); })
+      .then((currentUser) => { if (active) { setUser(currentUser); setView((current) => PUBLIC_ROUTES.includes(current) ? "dashboard" : current); } })
       .catch(() => { if (active) setUser(null); })
       .finally(() => { if (active) setCheckingSession(false); });
 
@@ -302,7 +316,7 @@ export default function App() {
   useEffect(() => {
     const onHashChange = () => {
       const hash = window.location.hash.replace("#", "");
-      if (NAV.some((item) => item.id === hash)) setView(hash);
+      if (NAV.some((item) => item.id === hash) || PUBLIC_ROUTES.includes(hash)) setView(hash);
     };
     window.addEventListener("hashchange", onHashChange);
     return () => window.removeEventListener("hashchange", onHashChange);
@@ -483,7 +497,7 @@ export default function App() {
       const row = await createOwnedRow(TABLES.submissions, user.$id, {
         challengeId: currentChallenge.id,
         challengeTitle: currentChallenge.title,
-        language: currentChallenge.language,
+        language: editorLanguage,
         code: challengeCode,
         status: "saved",
         notes: ""
@@ -535,6 +549,35 @@ export default function App() {
       setToast("نوشته حذف شد.");
     } catch (error) {
       setToast(errorMessage(error));
+    }
+  };
+
+  const publishContent = async (event) => {
+    event.preventDefault();
+    setPublishBusy(true);
+    try {
+      const row = await createPublishedContent(user, publishForm);
+      setWorkspace((current) => ({ ...current, publishedContent: [row, ...(current.publishedContent || [])] }));
+      setPublishDialog(false);
+      setPublishForm({ contentType: "challenge", title: "", summary: "", body: "", language: "Python", difficulty: "آسان", starterCode: "" });
+      setToast("محتوا به‌صورت عمومی منتشر شد.");
+    } catch (error) {
+      setToast(errorMessage(error));
+    } finally {
+      setPublishBusy(false);
+    }
+  };
+
+  const commitToGit = async () => {
+    setGitBusy(true);
+    try {
+      const result = await commitWorkspaceFile(editorFileName, challengeCode, gitMessage, { name: user.name, email: user.email });
+      setGitHistory(result.log);
+      setToast("Commit محلی ثبت شد: " + result.sha.slice(0, 7));
+    } catch (error) {
+      setToast("ثبت Commit انجام نشد: " + errorMessage(error));
+    } finally {
+      setGitBusy(false);
     }
   };
 
@@ -827,7 +870,8 @@ export default function App() {
     return <div className="auth-loading"><LoaderCircle className="spin" size={28} /><span>در حال بررسی نشست حساب…</span></div>;
   }
   if (!user) {
-    return <AuthScreen onAuthenticated={setUser} />;
+    if (view === "login") return <AuthScreen onAuthenticated={(authenticatedUser) => { setUser(authenticatedUser); setView("dashboard"); window.location.hash = "dashboard"; }} />;
+    return <PublicSite view={PUBLIC_ROUTES.includes(view) ? view : "home"} onNavigate={(route) => { setView(route); window.location.hash = route; window.scrollTo({ top: 0, behavior: "smooth" }); }} onLogin={() => { setView("login"); window.location.hash = "login"; }} />;
   }
 
   return (

@@ -7,7 +7,7 @@ const DIR = "/workspace";
 
 async function ensureRepository() {
   try {
-    await git.getConfig({ fs: pfs, dir: DIR, path: "core.repositoryformatversion" });
+    await pfs.stat(DIR + "/.git");
   } catch {
     await git.init({ fs: pfs, dir: DIR, defaultBranch: "main" });
   }

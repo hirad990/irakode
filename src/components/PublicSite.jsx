@@ -10,7 +10,7 @@ const links = [
   ["about", "دربارهٔ ایراکد"]
 ];
 
-export default function PublicSite({ view = "home", onNavigate, onLogin }) {
+export default function PublicSite({ view = "home", onNavigate, onLogin, sessionCheckTimedOut = false }) {
   const [published, setPublished] = useState([]);
   const [query, setQuery] = useState("");
   useEffect(() => {
@@ -26,6 +26,7 @@ export default function PublicSite({ view = "home", onNavigate, onLogin }) {
 
   return (
     <div className="public-site" dir="rtl">
+      {sessionCheckTimedOut && <div className="public-connection-warning" role="status"><ShieldCheck size={16}/><span>بررسی نشست حساب پاسخ نداد؛ صفحه‌های عمومی همچنان در دسترس‌اند. برای ورود، اتصال اینترنت و Appwrite را بررسی کن و دوباره تلاش کن.</span></div>}
       <header className="public-nav">
         <a className="public-brand" href="#home"><img src={import.meta.env.BASE_URL + "irakode-mark.svg"} alt="" /><span><b>IRAKODE</b><small>یادگیری، ساخت و همکاری</small></span></a>
         <nav>{links.map(([id,label]) => <button key={id} className={view===id?"active":""} onClick={()=>onNavigate(id)}>{label}</button>)}</nav>

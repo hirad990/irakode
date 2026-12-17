@@ -1,9 +1,38 @@
 import { useMemo, useRef } from "react";
 import Editor, { loader } from "@monaco-editor/react";
 import * as monaco from "monaco-editor";
+import EditorWorker from "monaco-editor/esm/vs/editor/editor.worker?worker";
+import JsonWorker from "monaco-editor/esm/vs/language/json/json.worker?worker";
+import CssWorker from "monaco-editor/esm/vs/language/css/css.worker?worker";
+import HtmlWorker from "monaco-editor/esm/vs/language/html/html.worker?worker";
+import TsWorker from "monaco-editor/esm/vs/language/typescript/ts.worker?worker";
+import { Code2, Download, FileCode2, Upload } from "lucide-react";
+
+// Monaco's language services need real Vite worker bundles. Without this map,
+// Monaco tries to resolve worker URLs from an undefined base URL on static hosts.
+globalThis.MonacoEnvironment = {
+  getWorker(_moduleId, label) {
+    switch (label) {
+      case "json":
+        return new JsonWorker();
+      case "css":
+      case "scss":
+      case "less":
+        return new CssWorker();
+      case "html":
+      case "handlebars":
+      case "razor":
+        return new HtmlWorker();
+      case "typescript":
+      case "javascript":
+        return new TsWorker();
+      default:
+        return new EditorWorker();
+    }
+  }
+};
 
 loader.config({ monaco });
-import { Code2, Download, FileCode2, Upload } from "lucide-react";
 
 const LANGUAGES = [
   { id: "Python", monaco: "python", ext: ".py" },
@@ -15,43 +44,43 @@ const LANGUAGES = [
 
 const snippets = {
   python: [
-    { label: "def", insertText: "def ${1:function_name}(${2:args}):\n    ${3:pass}" },
-    { label: "for", insertText: "for ${1:item} in ${2:items}:\n    ${3:pass}" },
+    { label: "def", insertText: "def \${1:function_name}(\${2:args}):\n    \${3:pass}" },
+    { label: "for", insertText: "for \${1:item} in \${2:items}:\n    \${3:pass}" },
     { label: "if main", insertText: "if __name__ == \"__main__\":\n    main()" },
-    { label: "class", insertText: "class ${1:ClassName}:\n    def __init__(self, ${2:args}):\n        ${3:pass}" }
+    { label: "class", insertText: "class \${1:ClassName}:\n    def __init__(self, \${2:args}):\n        \${3:pass}" }
   ],
   java: [
-    { label: "main", insertText: "public static void main(String[] args) {\n    ${1:// code}\n}" },
-    { label: "class", insertText: "public class ${1:Main} {\n    ${2}\n}" },
-    { label: "for", insertText: "for (int ${1:i} = 0; ${1:i} < ${2:n}; ${1:i}++) {\n    ${3}\n}" }
+    { label: "main", insertText: "public static void main(String[] args) {\n    \${1:// code}\n}" },
+    { label: "class", insertText: "public class \${1:Main} {\n    \${2}\n}" },
+    { label: "for", insertText: "for (int \${1:i} = 0; \${1:i} < \${2:n}; \${1:i}++) {\n    \${3}\n}" }
   ],
   c: [
-    { label: "main", insertText: "int main(void) {\n    ${1}\n    return 0;\n}" },
-    { label: "for", insertText: "for (int ${1:i} = 0; ${1:i} < ${2:n}; ${1:i}++) {\n    ${3}\n}" }
+    { label: "main", insertText: "int main(void) {\n    \${1}\n    return 0;\n}" },
+    { label: "for", insertText: "for (int \${1:i} = 0; \${1:i} < \${2:n}; \${1:i}++) {\n    \${3}\n}" }
   ],
   cpp: [
-    { label: "main", insertText: "int main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n    ${1}\n    return 0;\n}" },
-    { label: "vector", insertText: "vector<${1:int}> ${2:values};" },
-    { label: "for", insertText: "for (int ${1:i} = 0; ${1:i} < ${2:n}; ++${1:i}) {\n    ${3}\n}" }
+    { label: "main", insertText: "int main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n    \${1}\n    return 0;\n}" },
+    { label: "vector", insertText: "vector<\${1:int}> \${2:values};" },
+    { label: "for", insertText: "for (int \${1:i} = 0; \${1:i} < \${2:n}; ++\${1:i}) {\n    \${3}\n}" }
   ],
   javascript: [
-    { label: "function", insertText: "function ${1:name}(${2:args}) {\n  ${3}\n}" },
-    { label: "arrow", insertText: "const ${1:name} = (${2:args}) => {\n  ${3}\n};" },
-    { label: "for of", insertText: "for (const ${1:item} of ${2:items}) {\n  ${3}\n}" },
-    { label: "try catch", insertText: "try {\n  ${1}\n} catch (error) {\n  console.error(error);\n}" }
+    { label: "function", insertText: "function \${1:name}(\${2:args}) {\n  \${3}\n}" },
+    { label: "arrow", insertText: "const \${1:name} = (\${2:args}) => {\n  \${3}\n};" },
+    { label: "for of", insertText: "for (const \${1:item} of \${2:items}) {\n  \${3}\n}" },
+    { label: "try catch", insertText: "try {\n  \${1}\n} catch (error) {\n  console.error(error);\n}" }
   ]
 };
 
-function configureCompletions(monaco) {
-  try { monaco.languages.register({ id: "c" }); } catch {}
+function configureCompletions(monacoInstance) {
+  try { monacoInstance.languages.register({ id: "c" }); } catch {}
   Object.entries(snippets).forEach(([language, items]) => {
-    monaco.languages.registerCompletionItemProvider(language, {
+    monacoInstance.languages.registerCompletionItemProvider(language, {
       provideCompletionItems: () => ({
         suggestions: items.map((item, index) => ({
           label: item.label,
-          kind: monaco.languages.CompletionItemKind.Snippet,
+          kind: monacoInstance.languages.CompletionItemKind.Snippet,
           insertText: item.insertText,
-          insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
+          insertTextRules: monacoInstance.languages.CompletionItemInsertTextRule.InsertAsSnippet,
           documentation: "قطعه‌کد آمادهٔ IRAKODE",
           sortText: String(index).padStart(2, "0")
         }))

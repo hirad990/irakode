@@ -1,6 +1,6 @@
 import { account } from "./appwrite";
 
-const API_BASE_URL = String(import.meta.env.VITE_API_BASE_URL || "https://api.irakode.ir").replace(/\/+$/, "");
+const API_BASE_URL = String(import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "");
 
 async function request(path, options = {}) {
   let jwt;
@@ -45,6 +45,9 @@ const repoPath = (owner, repo) =>
 export const platformApi = Object.freeze({
   baseUrl: API_BASE_URL,
   listRepositories: () => request("/api/git/repos"),
+  exploreRepositories: (query = "") => request("/api/git/explore?q=" + encodeURIComponent(query)),
+  starRepository: (owner, repo) => request(repoPath(owner, repo) + "/star", { method: "PUT" }),
+  unstarRepository: (owner, repo) => request(repoPath(owner, repo) + "/star", { method: "DELETE" }),
   createRepository: (data) => request("/api/git/repos", { method: "POST", body: data }),
   getRepository: (owner, repo) => request(repoPath(owner, repo)),
   getBranches: (owner, repo) => request(repoPath(owner, repo) + "/branches"),

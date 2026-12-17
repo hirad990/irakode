@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import CodeWorkspace from "./components/CodeWorkspace.jsx";
 import PublicSite from "./components/PublicSite.jsx";
 import { CHALLENGES, CHALLENGE_TOPICS } from "./data/challenges.js";
@@ -123,7 +123,7 @@ function EmptyState({ icon: Icon = FolderGit2, title, description, action }) {
   );
 }
 
-function AuthScreen({ onAuthenticated }) {
+function AuthScreen({ onAuthenticated, onAuthStart, connectionDelayed = false }) {
   const [mode, setMode] = useState("login");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -133,6 +133,7 @@ function AuthScreen({ onAuthenticated }) {
 
   const submit = async (event) => {
     event.preventDefault();
+    onAuthStart?.();
     setError("");
     setBusy(true);
     try {
@@ -168,6 +169,7 @@ function AuthScreen({ onAuthenticated }) {
         <p className="auth-intro">
           {mode === "login" ? "برای ادامهٔ کار، وارد حساب ایراکد شو." : "حساب بساز و پروژه‌ها و مسیر یادگیری‌ات را در فضای ابری نگه دار."}
         </p>
+        {connectionDelayed && <div className="auth-connection-warning" role="status"><ShieldCheck size={15}/><span>بررسی نشست قبلی زمان‌بر شد؛ می‌توانی ورود را ادامه بدهی. صفحهٔ ورود منتظر آن درخواست نمی‌ماند.</span></div>}
         <form className="auth-form" onSubmit={submit}>
           {mode === "register" && (
             <label>
@@ -208,7 +210,8 @@ function InfoIcon() {
 
 export default function App() {
   const [user, setUser] = useState(null);
-  const [checkingSession, setCheckingSession] = useState(true);
+  const [sessionCheckTimedOut, setSessionCheckTimedOut] = useState(false);
+  const authActionStarted = useRef(false);
   const [syncing, setSyncing] = useState(false);
   const [workspace, setWorkspace] = useState(EMPTY_WORKSPACE);
   const [profileForm, setProfileForm] = useState({ displayName: "", handle: "", bio: "", websiteUrl: "" });
@@ -291,10 +294,22 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
+    // Restore an existing session without blocking public-page rendering.
+    const sessionTimeout = window.setTimeout(() => {
+      if (active && !authActionStarted.current) setSessionCheckTimedOut(true);
+    }, 8000);
+
     account.get()
-      .then((currentUser) => { if (active) { setUser(currentUser); setView((current) => PUBLIC_ROUTES.includes(current) ? "dashboard" : current); } })
-      .catch(() => { if (active) setUser(null); })
-      .finally(() => { if (active) setCheckingSession(false); });
+      .then((currentUser) => {
+        if (!active || authActionStarted.current) return;
+        setSessionCheckTimedOut(false);
+        setUser(currentUser);
+        setView((current) => PUBLIC_ROUTES.includes(current) ? "dashboard" : current);
+      })
+      .catch(() => {
+        if (active && !authActionStarted.current) setUser(null);
+      })
+      .finally(() => window.clearTimeout(sessionTimeout));
 
     const onKeyDown = (event) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
@@ -310,6 +325,7 @@ export default function App() {
     window.addEventListener("keydown", onKeyDown);
     return () => {
       active = false;
+      window.clearTimeout(sessionTimeout);
       window.removeEventListener("keydown", onKeyDown);
     };
   }, []);
@@ -894,12 +910,18 @@ export default function App() {
     }
   };
 
-  if (checkingSession) {
-    return <div className="auth-loading"><LoaderCircle className="spin" size={28} /><span>در حال بررسی نشست حساب…</span></div>;
-  }
   if (!user) {
-    if (view === "login") return <AuthScreen onAuthenticated={(authenticatedUser) => { setUser(authenticatedUser); setView("dashboard"); window.location.hash = "dashboard"; }} />;
-    return <PublicSite view={PUBLIC_ROUTES.includes(view) ? view : "home"} onNavigate={(route) => { setView(route); window.location.hash = route; window.scrollTo({ top: 0, behavior: "smooth" }); }} onLogin={() => { setView("login"); window.location.hash = "login"; }} />;
+    if (view === "login") return <AuthScreen
+      connectionDelayed={sessionCheckTimedOut}
+      onAuthStart={() => { authActionStarted.current = true; setSessionCheckTimedOut(false); }}
+      onAuthenticated={(authenticatedUser) => { setUser(authenticatedUser); setView("dashboard"); window.location.hash = "dashboard"; }}
+    />;
+    return <PublicSite
+      view={PUBLIC_ROUTES.includes(view) ? view : "home"}
+      sessionCheckTimedOut={sessionCheckTimedOut}
+      onNavigate={(route) => { setView(route); window.location.hash = route; window.scrollTo({ top: 0, behavior: "smooth" }); }}
+      onLogin={() => { setView("login"); window.location.hash = "login"; }}
+    />;
   }
 
   return (

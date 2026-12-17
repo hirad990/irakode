@@ -10,7 +10,7 @@ import {
   Globe, GraduationCap, Hash, LayoutDashboard, Link2, LoaderCircle,
   LogOut, Lock, Mail, Menu, MessageSquare, Moon, Plus, RefreshCw,
   Search, Send, ShieldCheck, Sparkles, Star, Sun, Terminal, Trophy,
-  UserRound, Users, Wrench, X, Zap
+  UserRound, Users, Wrench, X, Zap, Layers3
 } from "lucide-react";
 import {
   account, ID, TABLES
@@ -161,6 +161,7 @@ function AuthScreen({ onAuthenticated }) {
     <div className="auth-screen">
       <div className="auth-backdrop-glow" />
       <div className="auth-card">
+        <a className="auth-back" href="#home"><ArrowLeft size={14}/> بازگشت به صفحهٔ عمومی</a>
         <div className="auth-brand"><Brand /></div>
         <span className="eyebrow">فضای یکپارچهٔ توسعه‌دهندگان</span>
         <h1>{mode === "login" ? "خوش برگشتی." : "به ایراکد خوش آمدی."}</h1>
@@ -344,6 +345,13 @@ export default function App() {
       })
       .catch((error) => { if (active) setPageError(errorMessage(error)); })
       .finally(() => { if (active) setSyncing(false); });
+    return () => { active = false; };
+  }, [user?.$id]);
+
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+    readWorkspaceHistory().then((history) => { if (active) setGitHistory(history); }).catch(() => {});
     return () => { active = false; };
   }, [user?.$id]);
 
@@ -787,6 +795,12 @@ export default function App() {
           </article>;
         })}
       </div>
+      <section className="content-section public-learning-section">
+        <div className="section-title-row"><div><span className="eyebrow">انتشار جامعه</span><h2>آموزش‌های منتشرشده</h2></div><button className="button button-secondary button-small" onClick={() => { setPublishForm((current) => ({ ...current, contentType: "tutorial" })); setPublishDialog(true); }}>انتشار آموزش <Plus size={14}/></button></div>
+        {(workspace.publishedContent || []).filter((item) => item.contentType === "tutorial" && item.visibility === "public").length ? <div className="published-tutorial-grid">
+          {(workspace.publishedContent || []).filter((item) => item.contentType === "tutorial" && item.visibility === "public").map((item) => <article className="surface-card published-tutorial-card" key={item.$id}><span className="eyebrow">{item.language || "آموزش جامعه"}</span><h3>{item.title}</h3><p>{item.summary}</p><details><summary>مطالعهٔ آموزش</summary><div>{item.body}</div></details><small>نویسنده: {item.authorName}</small></article>)}
+        </div> : <p className="muted-small">هنوز آموزشی در جامعه منتشر نشده است.</p>}
+      </section>
     </>
   );
 

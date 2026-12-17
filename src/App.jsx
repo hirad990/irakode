@@ -756,7 +756,7 @@ export default function App() {
         notes: ""
       });
       setWorkspace((current) => ({ ...current, submissions: [row, ...current.submissions] }));
-      setToast("پاسخ در دیتابیس Appwrite ذخیره شد؛ داوری خودکار هنوز متصل نیست.");
+      setToast("پیش‌نویس پاسخ در حساب IRAKODE ذخیره شد. برای داوری، اجرای داوری را بزن.");
     } catch (error) {
       setToast(errorMessage(error));
     } finally {

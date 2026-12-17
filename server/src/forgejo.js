@@ -77,7 +77,10 @@ export async function getGitIdentity(user) {
     };
   }
 
-  const username = ("u_" + user.$id).toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 38);
+  const baseName = String(user.name || user.email?.split("@")[0] || "developer")
+    .toLowerCase().normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "")
+    .replace(/[^a-z0-9_-]/g, "").replace(/^[-_]+|[-_]+$/g, "").slice(0, 24) || "developer";
+  const username = (baseName + "_" + user.$id.slice(-6)).slice(0, 38);
   const password = randomSecret(48);
   await createForgejoUser(user, username, password);
 

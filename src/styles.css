@@ -522,3 +522,32 @@ body { font-size: 15px; }
   .public-footer { padding:17px 15px; flex-direction:column; }
   .challenge-stats-strip { display:grid; grid-template-columns:1fr; }
 }
+
+
+/* Keep public pages visible when Appwrite session restoration is slow. */
+.public-connection-warning,
+.auth-connection-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 11px 14px;
+  border: 1px solid rgba(226, 183, 109, .24);
+  border-radius: 9px;
+  color: #d7c49f;
+  background: rgba(226, 183, 109, .07);
+  font-size: 12px;
+  line-height: 1.9;
+}
+.public-connection-warning {
+  width: min(1200px, calc(100% - 32px));
+  margin: 12px auto 0;
+}
+.auth-connection-warning {
+  margin: 14px 0;
+}
+.public-connection-warning svg,
+.auth-connection-warning svg {
+  flex: 0 0 auto;
+  margin-top: 3px;
+  color: #d9b879;
+}

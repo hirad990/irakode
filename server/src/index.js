@@ -4,9 +4,9 @@ import helmet from "helmet";
 import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
 import { config } from "./config.js";
-import { authenticateRequest, createRow, findRows, getRow, Query } from "./appwrite.js";
+import { authenticateRequest, createRow, findRows, getRow, updateRow, Query } from "./appwrite.js";
 import {
-  createRepository, getGitCredentials, getGitIdentity, listRepositories, repositoryRequest
+  createRepository, getGitCredentials, getGitIdentity, listRepositories, repositoryRequest, searchRepositories, toggleRepositoryStar
 } from "./forgejo.js";
 import { judgeSource } from "./judge0.js";
 
@@ -186,10 +186,10 @@ app.get("/api/git/repos/:owner/:repo/releases", auth, async (req, res, next) => 
   } catch (error) { next(error); }
 });
 
-app.post("/api/git/repos/:owner/:repo/star", auth, async (req, res, next) => {
+app.put("/api/git/repos/:owner/:repo/star", auth, async (req, res, next) => {
   try {
     const { owner, repo } = repositoryParams(req);
-    await repositoryRequest(req.user, owner, repo, "/stargazers", { method: "PUT" });
+    await toggleRepositoryStar(req.user, owner, repo, true);
     res.json({ starred: true });
   } catch (error) { next(error); }
 });
@@ -197,8 +197,16 @@ app.post("/api/git/repos/:owner/:repo/star", auth, async (req, res, next) => {
 app.delete("/api/git/repos/:owner/:repo/star", auth, async (req, res, next) => {
   try {
     const { owner, repo } = repositoryParams(req);
-    await repositoryRequest(req.user, owner, repo, "/stargazers", { method: "DELETE" });
+    await toggleRepositoryStar(req.user, owner, repo, false);
     res.json({ starred: false });
+  } catch (error) { next(error); }
+});
+
+app.get("/api/git/explore", auth, async (req, res, next) => {
+  try {
+    const query = String(req.query.q || "").slice(0, 100);
+    const repositories = await searchRepositories(query);
+    res.json({ repositories });
   } catch (error) { next(error); }
 });
 
@@ -232,11 +240,11 @@ app.post("/api/challenges/:challengeId/tests", auth, async (req, res, next) => {
       testCases: serialized,
       testCount: input.testCases.length
     };
-    const permissions = undefined;
     if (matches[0]) {
-      await (await import("node-appwrite")).then(({ Permission, Role }) =>
-        import("./appwrite.js").then(({ updateRow }) => updateRow(config.APPWRITE_CHALLENGE_TESTS_TABLE, matches[0].$id, rowData))
-      );
+      if (matches[0].ownerId !== req.user.$id) {
+        return res.status(403).json({ error: "NOT_TEST_OWNER", message: "فقط نویسنده می‌تواند آزمون‌های مخفی را ویرایش کند." });
+      }
+      await updateRow(config.APPWRITE_CHALLENGE_TESTS_TABLE, matches[0].$id, rowData);
     } else {
       await createRow(config.APPWRITE_CHALLENGE_TESTS_TABLE, rowData, req.user.$id);
     }
@@ -283,9 +291,7 @@ app.post("/api/judge/submit", auth, judgeLimiter, async (req, res, next) => {
         status: test.status,
         time: test.time,
         memoryKb: test.memoryKb,
-        compileOutput: test.compileOutput,
-        stderr: test.stderr,
-        stdout: test.stdout
+        diagnostic: test.status === "Compilation Error" ? test.compileOutput : test.status === "Runtime Error" ? test.stderr : ""
       }))
     };
 

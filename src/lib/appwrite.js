@@ -11,7 +11,8 @@ export const TABLES = Object.freeze({
   projects: "projects",
   submissions: "submissions",
   learningProgress: "learning_progress",
-  communityPosts: "community_posts"
+  communityPosts: "community_posts",
+  publishedContent: "published_content"
 });
 
 export const client = new Client()

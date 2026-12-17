@@ -650,42 +650,6 @@ export default function App() {
     }
   };
 
-  const addProject = async (event) => {
-    event.preventDefault();
-    const name = projectForm.name.trim();
-    if (!name) {
-      setToast("نام پروژه را وارد کن.");
-      return;
-    }
-    const repositoryUrl = "";
-    try {
-      const row = await createOwnedRow(TABLES.projects, user.$id, {
-        name: name.slice(0, 128),
-        description: projectForm.description.trim().slice(0, 16000),
-        repositoryUrl,
-        language: projectForm.language.trim().slice(0, 64),
-        visibility: "private",
-        isPinned: false
-      });
-      setWorkspace((current) => ({ ...current, projects: [row, ...current.projects] }));
-      setProjectForm({ name: "", description: "", language: "" });
-      setProjectDialog(false);
-      setToast("پروژه در فضای ابری ذخیره شد.");
-    } catch (error) {
-      setToast(errorMessage(error));
-    }
-  };
-
-  const deleteProject = async (rowId) => {
-    try {
-      await deleteOwnedRow(TABLES.projects, rowId);
-      setWorkspace((current) => ({ ...current, projects: current.projects.filter((item) => item.$id !== rowId) }));
-      setToast("پروژه از فهرست ابری حذف شد.");
-    } catch (error) {
-      setToast(errorMessage(error));
-    }
-  };
-
   const submitChallenge = async (event) => {
     event.preventDefault();
     if (!challengeCode.trim()) {
@@ -708,6 +672,27 @@ export default function App() {
       setToast(errorMessage(error));
     } finally {
       setChallengeBusy(false);
+    }
+  };
+
+  const judgeCurrentChallenge = async () => {
+    if (!challengeCode.trim()) {
+      setJudgeError("ابتدا کدت را وارد کن.");
+      return;
+    }
+    setJudgeBusy(true);
+    setJudgeError("");
+    setJudgeResult(null);
+    try {
+      const response = await platformApi.submitForJudging(currentChallenge.id, editorLanguage, challengeCode);
+      setJudgeResult(response.result);
+      const refreshed = await listOwnedRows(TABLES.submissions, user.$id);
+      setWorkspace((state) => ({ ...state, submissions: refreshed }));
+      setToast("داوری تمام شد؛ نتیجه از تست‌های واقعی محاسبه شد.");
+    } catch (error) {
+      setJudgeError(error.message);
+    } finally {
+      setJudgeBusy(false);
     }
   };
 
@@ -756,11 +741,37 @@ export default function App() {
     event.preventDefault();
     setPublishBusy(true);
     try {
+      let hiddenTests = [];
+      if (publishForm.contentType === "challenge") {
+        try {
+          hiddenTests = JSON.parse(publishForm.testCases);
+        } catch {
+          throw new Error("فرمت آزمون‌ها JSON معتبر نیست.");
+        }
+        if (!Array.isArray(hiddenTests) || hiddenTests.length < 1 || hiddenTests.length > 25) {
+          throw new Error("برای انتشار تمرین، بین ۱ تا ۲۵ آزمون مخفی وارد کن.");
+        }
+        if (hiddenTests.some((item) => typeof item.stdin !== "string" || typeof item.expectedOutput !== "string")) {
+          throw new Error('هر آزمون باید دو فیلد متنی "stdin" و "expectedOutput" داشته باشد.');
+        }
+      }
+
       const row = await createPublishedContent(user, publishForm);
+      try {
+        if (publishForm.contentType === "challenge") {
+          await platformApi.savePrivateTestCases(row.$id, hiddenTests);
+        }
+      } catch (saveError) {
+        await deleteOwnedRow(TABLES.publishedContent, row.$id).catch(() => {});
+        throw new Error("تمرین منتشر نشد؛ ذخیرهٔ آزمون‌های مخفی روی سرور ممکن نشد. " + saveError.message);
+      }
+
       setWorkspace((current) => ({ ...current, publishedContent: [row, ...(current.publishedContent || [])] }));
       setPublishDialog(false);
-      setPublishForm({ contentType: "challenge", title: "", summary: "", body: "", language: "Python", difficulty: "آسان", starterCode: "" });
-      setToast("محتوا به‌صورت عمومی منتشر شد.");
+      setPublishForm({ contentType: "challenge", title: "", summary: "", body: "", language: "Python", difficulty: "آسان", starterCode: "", testCases: "[]" });
+      setToast(publishForm.contentType === "challenge"
+        ? "تمرین و آزمون‌های مخفی آن منتشر شدند."
+        : "آموزش به‌صورت عمومی منتشر شد.");
     } catch (error) {
       setToast(errorMessage(error));
     } finally {
@@ -910,6 +921,8 @@ export default function App() {
             {filteredChallenges.map((item) => <button key={item.id} className={"challenge-list-item" + (selectedChallenge === item.id ? " selected" : "")} onClick={() => {
               setSelectedChallenge(item.id);
               setChallengeCode(item.starter || "");
+              setJudgeResult(null);
+              setJudgeError("");
               setEditorLanguage(item.language || "Python");
               setEditorFileName("main" + ({Python:".py",Java:".java",C:".c","C++":".cpp",JavaScript:".js"}[item.language] || ".txt"));
             }}>

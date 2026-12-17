@@ -347,7 +347,7 @@ app.post("/api/judge/submit", auth, judgeLimiter, async (req, res, next) => {
         status: test.status,
         time: test.time,
         memoryKb: test.memoryKb,
-        diagnostic: test.status === "Compilation Error" ? test.compileOutput : test.status === "Runtime Error" ? test.stderr : ""
+        diagnostic: test.status === "Compilation Error" ? test.compileOutput : ""
       }))
     };
 

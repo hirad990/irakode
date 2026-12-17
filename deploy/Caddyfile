@@ -1,6 +1,6 @@
 {$APP_DOMAIN} {
   encode zstd gzip
-  @api path /api/*
+  @api path /api/* /healthz
   handle @api { reverse_proxy api:4100 }
   handle { reverse_proxy web:80 }
 }

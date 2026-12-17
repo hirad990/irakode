@@ -879,33 +879,174 @@ export default function App() {
     </>
   );
 
+  const copyText = async (value, label = "متن") => {
+    try {
+      await navigator.clipboard.writeText(String(value || ""));
+      setToast(label + " کپی شد.");
+    } catch {
+      setToast("کپی خودکار ممکن نشد؛ متن را انتخاب و کپی کن.");
+    }
+  };
+
+  const filteredRepositories = (repoMode === "mine" ? repositories : exploreResults).filter((repo) => {
+    const term = repoSearch.trim().toLocaleLowerCase("fa");
+    return !term || [repo.name, repo.fullName, repo.description, repo.owner, repo.language].filter(Boolean).join(" ").toLocaleLowerCase("fa").includes(term);
+  });
+
   const renderRepositories = () => (
     <>
-      <PageHeader eyebrow="فضای کد مستقل" title="پروژه‌ها و مخزن‌های من" description="فضای مستقل میزبانی کد IRAKODE؛ بدون واردکردن حساب یا مخزن از GitHub." actions={<button className="button button-primary" onClick={() => setProjectDialog(true)}><Plus size={16} /> افزودن پروژه</button>} />
-      <section className="surface-card repo-server-card">
-        <div className="repo-server-top">
-          <span className="repo-server-icon"><FolderGit2 size={22}/></span>
-          <div><span className="eyebrow">IRAKODE REPOSITORY SERVER</span><h2>سرور مخزن اختصاصی</h2></div>
-          <span className="repo-server-status">در حال راه‌اندازی</span>
+      <PageHeader
+        eyebrow="فضای کد IRAKODE"
+        title="مخزن‌های کد"
+        description="پروژه‌های خودت را بساز، کدها را نسخه‌بندی کن و با شاخه‌ها، Commitها و Issueها مدیریتشان کن."
+        actions={<button className="button button-primary" onClick={() => setRepoDialog(true)}><Plus size={16}/> مخزن جدید</button>}
+      />
+      <div className="repo-toolbar surface-card">
+        <div className="repo-mode-tabs">
+          <button className={repoMode === "mine" ? "active" : ""} onClick={() => { setRepoMode("mine"); setRepoError(""); }}>مخزن‌های من <b>{repositories.length.toLocaleString("fa-IR")}</b></button>
+          <button className={repoMode === "explore" ? "active" : ""} onClick={() => { setRepoMode("explore"); setRepoError(""); }}>کشف پروژه‌ها</button>
         </div>
-        <p>مخزن مستقل باید روی سرور پایدار خودش نگه‌داری شود و عملیات واقعی Git مثل Clone، Fetch، Push، Pull، Branch و Commit را ارائه کند. این بخش دیگر به GitHub وصل نمی‌شود و Commit محلی مرورگر نیز حذف شده تا تاریخچهٔ غیرواقعی نشان داده نشود.</p>
-        <div className="repo-server-capabilities">
-          <span><Check size={14}/> حساب‌ها و احراز هویت IRAKODE</span>
-          <span><Check size={14}/> فهرست پروژه‌های ابری</span>
-          <span><Clock3 size={14}/> Git Remote و ذخیره‌سازی دائمی در مرحلهٔ بعد</span>
+        <div className="repo-toolbar-actions">
+          <label className="repo-search-field"><Search size={16}/><input value={repoSearch} onChange={(event) => setRepoSearch(event.target.value)} placeholder="جست‌وجو در مخزن‌ها…"/></label>
+          {repoMode === "explore" && <button className="button button-secondary" onClick={exploreRepositories} disabled={repoLoading}>{repoLoading ? <LoaderCircle size={15} className="spin"/> : <Search size={15}/>} جست‌وجوی عمومی</button>}
+          {repoMode === "mine" && <button className="button button-secondary" onClick={loadRepositories} disabled={repoLoading}>{repoLoading ? <LoaderCircle size={15} className="spin"/> : <RefreshCw size={15}/>} تازه‌سازی</button>}
         </div>
+      </div>
+      {repoError && <div className="global-error"><InfoIcon/>{repoError}<button onClick={() => setRepoError("")}>بستن</button></div>}
+      <div className="repo-list-heading">
+        <div><span className="eyebrow">{repoMode === "mine" ? "YOUR WORKSPACE" : "COMMUNITY"}</span><h2>{repoMode === "mine" ? "پروژه‌های تو" : "مخزن‌های عمومی"}</h2></div>
+        <span className="count-pill">{filteredRepositories.length.toLocaleString("fa-IR")} مخزن</span>
+      </div>
+      {repoLoading && <div className="loading-line"><span/> در حال دریافت مخزن‌ها…</div>}
+      {!repoLoading && filteredRepositories.length > 0 && (
+        <div className="repo-grid">
+          {filteredRepositories.map((repo) => (
+            <article className="repo-card surface-card" key={repo.id || repo.fullName}>
+              <div className="repo-card-head">
+                <span className="repo-card-icon"><FolderGit2 size={19}/></span>
+                <div className="repo-card-title">
+                  <button onClick={() => openRepository(repo)}>{repo.name}</button>
+                  <small>{repo.owner || "IRAKODE"} / {repo.name}</small>
+                </div>
+                <span className={"repo-visibility " + (repo.private ? "private" : "public")}>{repo.private ? <><Lock size={12}/> خصوصی</> : <><Eye size={12}/> عمومی</>}</span>
+              </div>
+              <p>{repo.description || "این مخزن هنوز توضیحی ندارد."}</p>
+              <div className="repo-card-meta">
+                <span><GitBranch size={13}/> {repo.defaultBranch || "main"}</span>
+                {repo.language && <span><Code2 size={13}/> {repo.language}</span>}
+                <span><Star size={13}/> {Number(repo.stars || 0).toLocaleString("fa-IR")}</span>
+                <span><GitFork size={13}/> {Number(repo.forks || 0).toLocaleString("fa-IR")}</span>
+              </div>
+              <div className="repo-card-actions">
+                <button className="button button-secondary button-small" onClick={() => openRepository(repo)}><Folder size={14}/> مشاهدهٔ پروژه</button>
+                <button className="icon-action" onClick={() => copyText(repo.cloneUrl, "نشانی Clone")} aria-label="کپی نشانی Clone"><Copy size={15}/></button>
+                {repoMode === "explore" && <button className="icon-action" onClick={() => toggleRepositoryStar(repo, starredRepos.includes(repo.id))} aria-label="ستاره‌دادن"><Star size={15} fill={starredRepos.includes(repo.id) ? "currentColor" : "none"}/></button>}
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+      {!repoLoading && filteredRepositories.length === 0 && (
+        <EmptyState
+          icon={FolderGit2}
+          title={repoMode === "mine" ? "هنوز مخزنی نساخته‌ای" : "مخزنی پیدا نشد"}
+          description={repoMode === "mine" ? "اولین مخزن خودت را بساز؛ فایل‌ها و تاریخچهٔ Git روی سرور IRAKODE نگه‌داری می‌شوند." : "عبارت جست‌وجو را عوض کن یا بعداً دوباره بررسی کن."}
+          action={repoMode === "mine" ? <button className="button button-primary" onClick={() => setRepoDialog(true)}><Plus size={15}/> ساخت اولین مخزن</button> : <button className="button button-secondary" onClick={exploreRepositories}><RefreshCw size={15}/> تلاش دوباره</button>}
+        />
+      )}
+    </>
+  );
+
+  const renderRepositoryDetail = () => (
+    <>
+      <div className="repo-detail-top">
+        <div>
+          <button className="text-button repo-back" onClick={() => navigate("repositories")}><ArrowLeft size={14}/> بازگشت به مخزن‌ها</button>
+          <div className="repo-detail-title">
+            <FolderGit2 size={22}/>
+            <span><small>{selectedRepository?.owner || ""}</small><h1>{selectedRepository?.name || "مخزن"}</h1></span>
+            {repositoryDetail && <span className={"repo-visibility " + (repositoryDetail.private ? "private" : "public")}>{repositoryDetail.private ? <><Lock size={12}/> خصوصی</> : <><Eye size={12}/> عمومی</>}</span>}
+          </div>
+          <p>{repositoryDetail?.description || "مخزن کد در فضای مستقل IRAKODE."}</p>
+        </div>
+        <div className="repo-detail-actions">
+          <button className="button button-secondary" onClick={showGitCredentials} disabled={gitCredentialsBusy}>{gitCredentialsBusy ? <LoaderCircle size={15} className="spin"/> : <Copy size={15}/>} دسترسی Git</button>
+        </div>
+      </div>
+      {repoError && <div className="global-error"><InfoIcon/>{repoError}<button onClick={() => setRepoError("")}>بستن</button></div>}
+      {gitCredentials && (
+        <section className="surface-card git-credentials-panel">
+          <div><strong>اتصال از ترمینال</strong><small>از این اطلاعات برای Clone و Push با HTTPS استفاده کن. رمز عبور را با کسی به اشتراک نگذار.</small></div>
+          <label>نشانی Clone<input readOnly dir="ltr" value={repositoryDetail?.clone_url || repositoryDetail?.cloneUrl || ("https://" + gitCredentials.host + "/" + selectedRepository?.owner + "/" + selectedRepository?.name + ".git")}/></label>
+          <label>نام کاربری<input readOnly dir="ltr" value={gitCredentials.username}/></label>
+          <label>رمز اتصال<input readOnly dir="ltr" type="password" value={gitCredentials.password}/></label>
+          <div className="repo-inline-actions"><button className="button button-secondary button-small" onClick={() => copyText(gitCredentials.password, "رمز اتصال")}>کپی رمز</button><button className="text-button" onClick={() => setGitCredentials(null)}>پنهان‌کردن</button></div>
+          <p>در ترمینال اجرا کن: <code dir="ltr">git clone https://{gitCredentials.host}/{selectedRepository?.owner}/{selectedRepository?.name}.git</code></p>
+        </section>
+      )}
+      {repositoryDetail && <div className="repo-stats-row">
+        <span><Star size={15}/> {Number(repositoryDetail.stars_count || repositoryDetail.stars || 0).toLocaleString("fa-IR")} ستاره</span>
+        <span><GitFork size={15}/> {Number(repositoryDetail.forks_count || repositoryDetail.forks || 0).toLocaleString("fa-IR")} انشعاب</span>
+        <span><CircleDot size={15}/> {Number(repositoryDetail.open_issues_count || 0).toLocaleString("fa-IR")} Issue باز</span>
+        <span><GitBranch size={15}/> {repositoryBranches.length.toLocaleString("fa-IR")} شاخه</span>
+      </div>}
+      <nav className="repo-detail-tabs">
+        {[["code","کد",Code2],["commits","Commitها",GitCommitHorizontal],["issues","Issues",CircleDot],["pulls","Pull Requests",GitPullRequest],["releases","انتشارها",Tag]].map(([id,label,Icon]) => (
+          <button key={id} className={repositoryTab === id ? "active" : ""} onClick={() => changeRepositoryTab(id)}><Icon size={15}/>{label}</button>
+        ))}
+      </nav>
+      <section className="surface-card repo-detail-content">
+        {repositoryBusy && <div className="loading-line"><span/> در حال دریافت اطلاعات مخزن…</div>}
+        {!repositoryBusy && repositoryTab === "code" && (
+          <>
+            <div className="repo-file-toolbar">
+              <div className="repo-branch-select"><GitBranch size={15}/><select value={repositoryBranch} onChange={(event) => changeRepositoryBranch(event.target.value)}>{repositoryBranches.map((branch) => <option key={branch.name} value={branch.name}>{branch.name}</option>)}</select></div>
+              <span dir="ltr">{repositoryPath || "/"}</span>
+              {repositoryPath && <button className="text-button" onClick={async () => {
+                const parent = repositoryPath.split("/").slice(0,-1).join("/");
+                setRepositoryPath(parent);
+                setRepositoryBusy(true);
+                try {
+                  const result = await platformApi.getContents(selectedRepository.owner, selectedRepository.name, parent, repositoryBranch);
+                  setRepositoryFiles(Array.isArray(result.contents) ? result.contents : result.contents ? [result.contents] : []);
+                } catch (error) { setRepoError(error.message); }
+                finally { setRepositoryBusy(false); }
+              }}><ArrowLeft size={13}/> پوشهٔ بالاتر</button>}
+            </div>
+            {repositoryFile ? (
+              <div className="repo-file-viewer">
+                <div><span><FileCode2 size={15}/>{repositoryFile.path || repositoryFile.name}</span><button className="button button-secondary button-small" onClick={() => setRepositoryFile(null)}>بازگشت به فایل‌ها</button></div>
+                <pre dir="ltr">{repositoryFile.text}</pre>
+              </div>
+            ) : repositoryFiles.length ? (
+              <div className="repo-file-list">
+                {repositoryFiles.map((item) => <button key={item.path || item.name} onClick={() => openRepositoryFile(item)}>
+                  <span>{item.type === "dir" ? <Folder size={17}/> : <FileCode2 size={17}/>}<b dir="ltr">{item.name}</b></span>
+                  <small>{item.type === "dir" ? "پوشه" : item.size ? (item.size / 1024).toFixed(1) + " KB" : "فایل"}</small>
+                  <ChevronLeft size={14}/>
+                </button>)}
+              </div>
+            ) : <EmptyState icon={Folder} title="این شاخه فایل ندارد" description="برای شروع، یک README بساز یا از Git Push استفاده کن."/>}
+          </>
+        )}
+        {!repositoryBusy && repositoryTab === "commits" && (
+          <div className="repo-event-list">{repositoryCommits.length ? repositoryCommits.map((commit) => <article key={commit.sha}>
+            <span className="repo-event-icon"><GitCommitHorizontal size={17}/></span><div><strong>{commit.commit?.message?.split("\n")[0] || "Commit"}</strong><small>{commit.commit?.author?.name || "Developer"} · {formatDate(commit.commit?.author?.date)}</small></div><code dir="ltr">{String(commit.sha || "").slice(0,7)}</code>
+          </article>) : <EmptyState icon={GitCommitHorizontal} title="Commitی ثبت نشده" description="با Push نخستین تغییرات، تاریخچهٔ پروژه اینجا نمایش داده می‌شود."/>}</div>
+        )}
+        {!repositoryBusy && repositoryTab === "issues" && (
+          <div className="repo-events">
+            <div className="repo-events-heading"><strong>پیگیری کارها و باگ‌ها</strong><button className="button button-primary button-small" onClick={() => setIssueDialog(true)}><Plus size={14}/> Issue جدید</button></div>
+            <div className="repo-event-list">{repositoryIssues.length ? repositoryIssues.map((issue) => <article key={issue.id}><span className="repo-event-icon"><CircleDot size={17}/></span><div><strong>#{issue.number} {issue.title}</strong><small>{issue.state} · {issue.user?.login || "Developer"}</small></div></article>) : <EmptyState icon={CircleDot} title="Issueی وجود ندارد" description="برای ثبت وظیفه یا گزارش باگ، یک Issue بساز."/>}</div>
+          </div>
+        )}
+        {!repositoryBusy && repositoryTab === "pulls" && (
+          <div className="repo-event-list">{repositoryPulls.length ? repositoryPulls.map((pull) => <article key={pull.id}><span className="repo-event-icon"><GitPullRequest size={17}/></span><div><strong>#{pull.number} {pull.title}</strong><small>{pull.state} · {pull.user?.login || "Developer"}</small></div></article>) : <EmptyState icon={GitPullRequest} title="Pull Requestی وجود ندارد" description="شاخه‌های تغییر را از Git Push کن؛ سپس می‌توانی درخواست ادغام ایجاد کنی."/>}</div>
+        )}
+        {!repositoryBusy && repositoryTab === "releases" && (
+          <div className="repo-event-list">{repositoryReleases.length ? repositoryReleases.map((release) => <article key={release.id}><span className="repo-event-icon"><Tag size={17}/></span><div><strong>{release.name || release.tag_name}</strong><small>{release.tag_name} · {formatDate(release.published_at || release.created_at)}</small></div></article>) : <EmptyState icon={Tag} title="انتشاری منتشر نشده" description="نسخه‌های پایدار پروژه پس از ایجاد Release در اینجا دیده می‌شوند."/>}</div>
+        )}
       </section>
-      <section className="content-section">
-        <div className="section-title-row"><div><span className="eyebrow">فضای کاری تو</span><h2>پروژه‌های من</h2></div><span className="count-pill">{projects.length.toLocaleString("fa-IR")} مورد</span></div>
-        {projects.length ? <div className="project-list">
-          {projects.map((item) => <article className="project-card" key={item.$id}>
-            <span className="project-icon"><FolderGit2 size={19} /></span>
-            <div className="project-info"><strong>{item.name}</strong><p>{item.description || "بدون توضیح"}</p><small>{item.language || "زبان نامشخص"} · {formatDate(item.$createdAt)}</small></div>
-            <div className="project-actions"><button className="icon-action danger" onClick={() => deleteProject(item.$id)} aria-label="حذف پروژه"><X size={16} /></button></div>
-          </article>)}
-        </div> : <EmptyState icon={FolderGit2} title="هنوز پروژه‌ای نساخته‌ای" description="می‌توانی پروژه‌هایت را ثبت کنی؛ بعد از راه‌اندازی Git Server هر پروژه می‌تواند مخزن مستقل و قابل Clone داشته باشد." action={<button className="button button-primary" onClick={() => setProjectDialog(true)}><Plus size={15} /> ساخت اولین پروژه</button>} />}
-      </section>
-      <div className="local-notice"><ShieldCheck size={16} /><span>اطلاعات فعلی پروژه‌ها در Appwrite ذخیره می‌شوند. فایل‌های Git و تاریخچهٔ Commit تا اتصال سرور مستقل ساخته نمی‌شوند.</span></div>
     </>
   );
 

@@ -4,11 +4,12 @@ import PublicSite from "./components/PublicSite.jsx";
 import { CHALLENGES, CHALLENGE_TOPICS } from "./data/challenges.js";
 import {
   Activity, ArrowLeft, ArrowUpLeft, Bell, BookOpen, Braces, Check,
-  CheckCircle2, ChevronDown, ChevronLeft, CircleHelp, Clock3, Code2,
-  Copy, FileCode2, FileJson, Filter, FolderGit2,
+  CheckCircle2, ChevronDown, ChevronLeft, CircleDot, CircleHelp, Clock3,
+  Code2, Copy, ExternalLink, Eye, FileCode2, FileJson, Filter, Folder,
+  FolderGit2, GitBranch, GitCommitHorizontal, GitFork, GitPullRequest,
   Globe, GraduationCap, Hash, LayoutDashboard, Link2, LoaderCircle,
-  LogOut, Lock, Mail, Menu, MessageSquare, Moon, Plus, RefreshCw,
-  Search, Send, ShieldCheck, Sparkles, Star, Sun, Terminal, Trophy,
+  Lock, LogOut, Mail, Menu, MessageSquare, Moon, Plus, RefreshCw,
+  Search, Send, ShieldCheck, Sparkles, Star, Sun, Tag, Terminal, Trophy,
   UserRound, Users, Wrench, X, Zap, Layers3
 } from "lucide-react";
 import {
@@ -18,6 +19,7 @@ import {
   createCommunityPost, createOwnedRow, createPublishedContent, deleteCommunityPost, deleteOwnedRow,
   isOwnedBy, listOwnedRows, loadWorkspace, saveLearningProgress, saveProfile
 } from "./lib/cloud";
+import { platformApi } from "./lib/platformApi";
 
 const PUBLIC_ROUTES = ["home", "explore", "public-tutorials", "about", "login"];
 
@@ -215,7 +217,7 @@ export default function App() {
   const [profileForm, setProfileForm] = useState({ displayName: "", handle: "", bio: "", websiteUrl: "" });
   const [view, setView] = useState(() => {
     const hash = window.location.hash.replace("#", "");
-    return NAV.some((item) => item.id === hash) || PUBLIC_ROUTES.includes(hash) ? hash : "home";
+    return hash.startsWith("repo/") ? "repository-detail" : NAV.some((item) => item.id === hash) || PUBLIC_ROUTES.includes(hash) ? hash : "home";
   });
   const [theme, setTheme] = useState(() => {
     try { return window.localStorage.getItem("irakode.theme.v2") || "dark"; } catch { return "dark"; }
@@ -225,8 +227,33 @@ export default function App() {
   const [pageError, setPageError] = useState("");
   const [commandOpen, setCommandOpen] = useState(false);
   const [commandQuery, setCommandQuery] = useState("");
-  const [projectDialog, setProjectDialog] = useState(false);
-  const [projectForm, setProjectForm] = useState({ name: "", description: "", language: "" });
+  const [repoDialog, setRepoDialog] = useState(false);
+  const [repoForm, setRepoForm] = useState({
+    name: "", description: "", visibility: "private", defaultBranch: "main",
+    initializeReadme: true, gitignore: "", license: ""
+  });
+  const [repositories, setRepositories] = useState([]);
+  const [repoLoading, setRepoLoading] = useState(false);
+  const [repoError, setRepoError] = useState("");
+  const [repoSearch, setRepoSearch] = useState("");
+  const [selectedRepository, setSelectedRepository] = useState(null);
+  const [repositoryDetail, setRepositoryDetail] = useState(null);
+  const [repositoryBranches, setRepositoryBranches] = useState([]);
+  const [repositoryFiles, setRepositoryFiles] = useState([]);
+  const [repositoryFile, setRepositoryFile] = useState(null);
+  const [repositoryPath, setRepositoryPath] = useState("");
+  const [repositoryCommits, setRepositoryCommits] = useState([]);
+  const [repositoryIssues, setRepositoryIssues] = useState([]);
+  const [repositoryPulls, setRepositoryPulls] = useState([]);
+  const [repositoryReleases, setRepositoryReleases] = useState([]);
+  const [repositoryTab, setRepositoryTab] = useState("code");
+  const [repositoryBranch, setRepositoryBranch] = useState("main");
+  const [repositoryBusy, setRepositoryBusy] = useState(false);
+  const [gitCredentials, setGitCredentials] = useState(null);
+  const [gitCredentialsBusy, setGitCredentialsBusy] = useState(false);
+  const [issueDialog, setIssueDialog] = useState(false);
+  const [issueForm, setIssueForm] = useState({ title: "", body: "" });
+  const [issueBusy, setIssueBusy] = useState(false);
   const [challengeFilter, setChallengeFilter] = useState("همه");
   const [selectedChallenge, setSelectedChallenge] = useState(CHALLENGES[0].id);
   const [challengeCode, setChallengeCode] = useState(CHALLENGES[0].starter);
@@ -234,8 +261,11 @@ export default function App() {
   const [editorFileName, setEditorFileName] = useState("main.py");
   const [publishDialog, setPublishDialog] = useState(false);
   const [publishBusy, setPublishBusy] = useState(false);
-  const [publishForm, setPublishForm] = useState({ contentType: "challenge", title: "", summary: "", body: "", language: "Python", difficulty: "آسان", starterCode: "" });
+  const [publishForm, setPublishForm] = useState({ contentType: "challenge", title: "", summary: "", body: "", language: "Python", difficulty: "آسان", starterCode: "", testCases: "[]" });
   const [challengeBusy, setChallengeBusy] = useState(false);
+  const [judgeBusy, setJudgeBusy] = useState(false);
+  const [judgeResult, setJudgeResult] = useState(null);
+  const [judgeError, setJudgeError] = useState("");
   const [postText, setPostText] = useState("");
   const [postBusy, setPostBusy] = useState(false);
   const [toolId, setToolId] = useState("json");
@@ -254,7 +284,7 @@ export default function App() {
   }));
   const challengeItems = [...CHALLENGES, ...publishedChallenges];
   const currentChallenge = challengeItems.find((item) => item.id === selectedChallenge) || challengeItems[0] || CHALLENGES[0];
-  const projects = workspace.projects || [];
+  const projects = repositories;
   const submissions = workspace.submissions || [];
   const progress = workspace.progress || [];
   const posts = workspace.posts || [];
@@ -309,7 +339,8 @@ export default function App() {
       }
       if (event.key === "Escape") {
         setCommandOpen(false);
-        setProjectDialog(false);
+        setRepoDialog(false);
+        setIssueDialog(false);
         setMobileSidebar(false);
       }
     };
@@ -324,7 +355,13 @@ export default function App() {
   useEffect(() => {
     const onHashChange = () => {
       const hash = window.location.hash.replace("#", "");
-      if (NAV.some((item) => item.id === hash) || PUBLIC_ROUTES.includes(hash)) setView(hash);
+      if (hash.startsWith("repo/")) {
+        const parts = hash.slice(5).split("/");
+        if (parts.length === 2) {
+          setSelectedRepository({ owner: decodeURIComponent(parts[0]), name: decodeURIComponent(parts[1]) });
+          setView("repository-detail");
+        }
+      } else if (NAV.some((item) => item.id === hash) || PUBLIC_ROUTES.includes(hash)) setView(hash);
     };
     window.addEventListener("hashchange", onHashChange);
     return () => window.removeEventListener("hashchange", onHashChange);

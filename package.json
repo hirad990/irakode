@@ -15,9 +15,7 @@
     "react-dom": "^19.0.0",
     "appwrite": "^30.1.0",
     "@monaco-editor/react": "^4.7.0",
-    "monaco-editor": "^0.52.2",
-    "isomorphic-git": "^1.27.2",
-    "@isomorphic-git/lightning-fs": "^4.6.2"
+    "monaco-editor": "^0.52.2"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",

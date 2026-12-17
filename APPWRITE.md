@@ -21,7 +21,7 @@
 | جدول | کاربرد |
 |---|---|
 | `profiles` | اطلاعات نمایشی کاربر |
-| `projects` | فهرست پروژه‌های هر حساب |
+| `projects` | فراداده و توضیحات پروژه‌های هر حساب؛ نه فایل‌ها یا objectهای Git |
 | `submissions` | کدهای ارسالی و پاسخ‌های ذخیره‌شده |
 | `learning_progress` | پیشرفت مسیرهای آموزشی |
 | `community_posts` | نوشته‌های عمومی جامعه |
@@ -40,7 +40,7 @@
 
 ## احراز هویت
 
-Email/Password با Appwrite Account فعال است. رمز عبور در دیتابیس IRAKODE نگه‌داری نمی‌شود. Google/GitHub OAuth هنوز در تنظیمات Provider پروژه پیکربندی نشده است.
+Email/Password با Appwrite Account فعال است. رمز عبور در دیتابیس IRAKODE نگه‌داری نمی‌شود. ورود به محصول به حساب GitHub وابسته نیست.
 
 ## کدهای اتصال
 
@@ -54,7 +54,7 @@ Email/Password با Appwrite Account فعال است. رمز عبور در دی�
 - فایل‌های منبع در IDE به متن تبدیل می‌شوند؛ ذخیرهٔ پاسخ کد در جدول submissions است. Storage bucket برای فایل‌های عمومی/باینری مستقل هنوز ساخته نشده.
 - داوری کد هنوز فعال نیست. کد ناشناس نباید داخل فرانت‌اند، مرورگر دیگران یا Function عمومی اجرا شود. Runner باید جدا و ایزوله باشد.
 - Monaco editor فعال است اما راه‌اندازی language server / LSP و افزونه‌های کامل VS Code انجام نشده است.
-- Git محلی با isomorphic-git و LightningFS کار می‌کند؛ Push/Pull به GitHub هنوز به OAuth و واسط سرور امن نیاز دارد.
+- سرور Git مستقل هنوز راه‌اندازی نشده است. Appwrite TablesDB فقط فرادادهٔ پروژه‌ها و اطلاعات محصول را نگه می‌دارد؛ برای repository واقعی، object store، refs، branch، commit و Git Smart HTTP/SSH باید backend پایدار جداگانه مستقر شود.
 
 ## توسعه و انتشار
 
@@ -64,4 +64,4 @@ npm run dev
 npm run build
 ```
 
-هر Push به `main` از طریق GitHub Actions build و GitHub Pages را منتشر می‌کند.
+در حال حاضر وب‌سایت از طریق GitHub Actions و GitHub Pages منتشر می‌شود؛ این فقط میزبان کد خود برنامه است و به معنای اتصال مخزن‌های کاربران IRAKODE به GitHub نیست. مهاجرت خود وب‌سایت به میزبان مستقل، مرحله‌ای جداگانه است.

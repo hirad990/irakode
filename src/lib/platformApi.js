@@ -67,6 +67,12 @@ export const platformApi = Object.freeze({
   createIssue: (owner, repo, data) =>
     request(repoPath(owner, repo) + "/issues", { method: "POST", body: data }),
   getPulls: (owner, repo) => request(repoPath(owner, repo) + "/pulls"),
+  createPullRequest: (owner, repo, data) =>
+    request(repoPath(owner, repo) + "/pulls", { method: "POST", body: data }),
+  saveRepositoryFile: (owner, repo, data) =>
+    request(repoPath(owner, repo) + "/files", { method: "POST", body: data }),
+  createBranch: (owner, repo, data) =>
+    request(repoPath(owner, repo) + "/branches", { method: "POST", body: data }),
   getReleases: (owner, repo) => request(repoPath(owner, repo) + "/releases"),
   getGitCredentials: () => request("/api/git/credentials"),
   savePrivateTestCases: (challengeId, testCases) =>

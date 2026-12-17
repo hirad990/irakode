@@ -1,5 +1,5 @@
 import { config } from "./config.js";
-import { createRow, findRows, Query, updateRow } from "./appwrite.js";
+import { createRow, findRows, Query } from "./appwrite.js";
 import { decryptJson, encryptJson, randomSecret } from "./crypto.js";
 
 function basicAuth(username, password) {
@@ -115,17 +115,78 @@ export async function createRepository(user, payload) {
   return sanitizeRepository(result);
 }
 
-export async function repositoryRequest(user, owner, repo, suffix = "", options = {}) {
-  const identity = await getGitIdentity(user);
-  if (owner !== identity.username) {
-    const error = new Error("در این نسخه فقط مخزن‌های حساب خودت از این مسیر مدیریت می‌شوند.");
-    error.status = 403;
+async function forgejoPublicRequest(path, options = {}) {
+  const url = new URL("/api/v1" + path, config.FORGEJO_INTERNAL_URL);
+  const headers = new Headers(options.headers || {});
+  headers.set("Accept", "application/json");
+  if (options.body !== undefined) headers.set("Content-Type", "application/json");
+  const response = await fetch(url, {
+    ...options,
+    headers,
+    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    signal: AbortSignal.timeout(20000)
+  });
+  const text = await response.text();
+  let body = null;
+  try { body = text ? JSON.parse(text) : null; } catch { body = { message: text.slice(0, 1000) }; }
+  if (!response.ok) {
+    const error = new Error(body?.message || "مخزن عمومی پیدا نشد یا قابل دسترسی نیست.");
+    error.status = response.status;
     throw error;
   }
+  return body;
+}
+
+export async function repositoryRequest(user, owner, repo, suffix = "", options = {}) {
+  const identity = await getGitIdentity(user);
   const cleanOwner = encodeURIComponent(owner);
   const cleanRepo = encodeURIComponent(repo);
   const path = "/repos/" + cleanOwner + "/" + cleanRepo + suffix;
-  return forgejoRequest(path, identity, options);
+  if (owner === identity.username) return forgejoRequest(path, identity, options);
+  if (options.method && options.method !== "GET") {
+    const error = new Error("برای ویرایش مخزن کاربر دیگر باید عضو مخزن باشی.");
+    error.status = 403;
+    throw error;
+  }
+  return forgejoPublicRequest(path, options);
+}
+
+export async function searchRepositories(query = "") {
+  const url = new URL("/api/v1/repos/search", config.FORGEJO_INTERNAL_URL);
+  url.searchParams.set("limit", "50");
+  url.searchParams.set("sort", "updated");
+  if (query) url.searchParams.set("q", query);
+  const response = await fetch(url, {
+    headers: { "Accept": "application/json" },
+    signal: AbortSignal.timeout(20000)
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(body.message || "جست‌وجوی مخزن‌ها انجام نشد.");
+    error.status = response.status;
+    throw error;
+  }
+  return (body.data || []).map(sanitizeRepository);
+}
+
+export async function toggleRepositoryStar(user, owner, repo, starred) {
+  const identity = await getGitIdentity(user);
+  const path = "/api/v1/user/starred/" + encodeURIComponent(owner) + "/" + encodeURIComponent(repo);
+  const url = new URL(path, config.FORGEJO_INTERNAL_URL);
+  const response = await fetch(url, {
+    method: starred ? "PUT" : "DELETE",
+    headers: {
+      "Accept": "application/json",
+      "Authorization": basicAuth(identity.username, identity.password)
+    },
+    signal: AbortSignal.timeout(15000)
+  });
+  if (!response.ok && response.status !== 204) {
+    const error = new Error("تغییر وضعیت ستارهٔ مخزن انجام نشد.");
+    error.status = response.status;
+    throw error;
+  }
+  return { starred };
 }
 
 export async function getGitCredentials(user) {

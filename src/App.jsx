@@ -831,7 +831,7 @@ export default function App() {
 
   const renderDashboard = () => (
     <>
-      <PageHeader eyebrow="فضای توسعهٔ تو" title={"سلام، " + (workspace.profile?.displayName || user.name || "توسعه‌دهنده")} description="پروژه‌ها، تمرین‌ها و مسیر یادگیری‌ات از حساب ایراکد دریافت می‌شوند و بین دستگاه‌ها همگام می‌مانند." actions={<button className="button button-primary" onClick={() => { setProjectDialog(true); navigate("repositories"); }}><Plus size={16} /> پروژهٔ تازه</button>} />
+      <PageHeader eyebrow="فضای توسعهٔ تو" title={"سلام، " + (workspace.profile?.displayName || user.name || "توسعه‌دهنده")} description="پروژه‌ها، تمرین‌ها و مسیر یادگیری‌ات از حساب ایراکد دریافت می‌شوند و بین دستگاه‌ها همگام می‌مانند." actions={<button className="button button-primary" onClick={() => { setRepoDialog(true); navigate("repositories"); }}><Plus size={16} /> مخزن تازه</button>} />
       <div className="welcome-panel">
         <div className="welcome-content">
           <div className="welcome-label"><span className="status-dot" /> اتصال ابری فعال</div>
@@ -1079,13 +1079,27 @@ export default function App() {
           <form onSubmit={submitChallenge} className="answer-form">
             <div className="ide-section-title"><div><FileCode2 size={16}/><strong>محیط برنامه‌نویسی</strong></div><span>Monaco Editor</span></div>
             <CodeWorkspace value={challengeCode} onChange={setChallengeCode} language={editorLanguage} onLanguageChange={setEditorLanguage} fileName={editorFileName} onFileNameChange={setEditorFileName} onFileLoaded={(text, name) => { setChallengeCode(text); setEditorFileName(name); }} />
-            <div className="answer-actions"><span>کد و فایل منبع در حساب ابری ذخیره می‌شود. اجرای ایزوله و داوری درصدی هنوز به Runner متصل نشده است.</span><button className="button button-primary" type="submit" disabled={challengeBusy}>{challengeBusy ? <LoaderCircle size={15} className="spin"/> : <Check size={15}/>} ذخیرهٔ پاسخ</button></div>
+            <div className="answer-actions">
+              <span>کد را ذخیره کن یا برای اجرای تست‌های مخفی بفرست.</span>
+              <button className="button button-secondary" type="submit" disabled={challengeBusy}>{challengeBusy ? <LoaderCircle size={15} className="spin"/> : <Check size={15}/>} ذخیرهٔ پیش‌نویس</button>
+              <button type="button" className="button button-primary" onClick={judgeCurrentChallenge} disabled={judgeBusy || !challengeCode.trim()}>{judgeBusy ? <LoaderCircle size={15} className="spin"/> : <Terminal size={15}/>} اجرای داوری</button>
+            </div>
           </form>
-          <section className="git-commit-panel">
-            <div className="git-panel-heading"><span><FolderGit2 size={16}/><b>Git Server مستقل IRAKODE</b></span><small>بدون اتصال به GitHub</small></div>
-            <p className="git-local-note">ارسال واقعی Commit از این ویرایشگر بعد از آماده‌شدن سرور مخزن فعال می‌شود. در حال حاضر کد پاسخ تمرین در حساب IRAKODE ذخیره می‌شود، اما آن را به‌اشتباه Commit یا مخزن Git نمی‌نامیم.</p>
-          </section>
-          <div className="judge-status-panel"><ShieldCheck size={17}/><div><b>وضعیت داوری</b><span>برای نمایش درصد واقعی، کد باید در sandbox ایزوله با تست‌های مخفی اجرا شود. این نسخه نتیجهٔ ساختگی تولید نمی‌کند.</span></div><span className="status-unavailable">Runner موردنیاز</span></div>
+          {judgeError && <div className="inline-message"><CircleHelp size={15}/>{judgeError}</div>}
+          {judgeResult && <section className="judge-result-card surface-card">
+            <div className="judge-result-head">
+              <div><span className="eyebrow">JUDGE RESULT</span><h3>{judgeResult.verdict === "Accepted" ? "پاسخ پذیرفته شد" : judgeResult.verdict === "Partial" ? "پاسخ بخشی از آزمون‌ها را گذراند" : judgeResult.verdict}</h3></div>
+              <strong className="judge-score">{Number(judgeResult.score || 0).toLocaleString("fa-IR")}%</strong>
+            </div>
+            <div className="judge-score-track"><span style={{width: Number(judgeResult.score || 0) + "%"}}/></div>
+            <div className="judge-result-stats">
+              <span><CheckCircle2 size={14}/> {Number(judgeResult.passed || 0).toLocaleString("fa-IR")} از {Number(judgeResult.total || 0).toLocaleString("fa-IR")} آزمون</span>
+              {judgeResult.executionTime != null && <span><Clock3 size={14}/> {judgeResult.executionTime} s</span>}
+              {judgeResult.memoryKb != null && <span><Layers3 size={14}/> {Number(judgeResult.memoryKb).toLocaleString("fa-IR")} KB</span>}
+            </div>
+            <div className="judge-case-list">{(judgeResult.cases || []).map((item) => <div key={item.index} className={item.accepted ? "judge-case accepted" : "judge-case rejected"}><span>{item.accepted ? <CheckCircle2 size={14}/> : <X size={14}/>} آزمون {Number(item.index).toLocaleString("fa-IR")}</span><b>{item.status}</b>{item.diagnostic && <small>{item.diagnostic}</small>}</div>)}</div>
+          </section>}
+          <div className="judge-status-panel"><ShieldCheck size={17}/><div><b>داوری امن</b><span>کد در Runner مستقل با محدودیت CPU، حافظه و زمان اجرا می‌شود. ورودی‌ها و خروجی‌های مورد انتظار مخفی می‌مانند.</span></div><span className="status-unavailable">Judge0</span></div>
           <div className="submission-history"><div className="subsection-title"><strong>ارسال‌های قبلی این تمرین</strong><span>{submissions.filter((item) => item.challengeId === currentChallenge.id).length.toLocaleString("fa-IR")} ارسال</span></div>
             {submissions.filter((item) => item.challengeId === currentChallenge.id).slice(0,5).map((item)=><div className="submission-row" key={item.$id}><span><CheckCircle2 size={15}/> ذخیره‌شده</span><small>{formatDate(item.$createdAt)}</small><button className="text-button" onClick={()=>setChallengeCode(item.code)}>بازگردانی کد</button></div>)}
             {!submissions.some((item)=>item.challengeId===currentChallenge.id) && <p className="muted-small">هنوز پاسخی برای این تمرین ثبت نکرده‌ای.</p>}
@@ -1261,7 +1275,7 @@ export default function App() {
         <header className="topbar">
           <div className="topbar-start">
             <button className="mobile-nav-trigger" onClick={() => setMobileSidebar(true)} aria-label="باز کردن فهرست"><Menu size={19} /></button>
-            <div className="breadcrumb"><span>ایراکد</span><ChevronLeft size={14} /><strong>{activeNav.label}</strong></div>
+            <div className="breadcrumb"><span>ایراکد</span><ChevronLeft size={14} /><strong>{view === "repository-detail" && selectedRepository ? selectedRepository.owner + "/" + selectedRepository.name : activeNav.label}</strong></div>
           </div>
           <div className="topbar-actions">
             <button className="top-search" onClick={() => { setCommandQuery(""); setCommandOpen(true); }}><Search size={16} /><span>جست‌وجوی سریع</span><kbd>Ctrl K</kbd></button>
@@ -1288,15 +1302,33 @@ export default function App() {
         </div>
       </div>}
 
-      {projectDialog && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setProjectDialog(false); }}>
-        <div className="form-dialog" role="dialog" aria-modal="true" aria-labelledby="project-dialog-title">
-          <div className="dialog-heading"><div><span className="eyebrow">فضای ابری</span><h2 id="project-dialog-title">افزودن پروژه</h2></div><button className="icon-action" onClick={() => setProjectDialog(false)} aria-label="بستن"><X size={18} /></button></div>
-          <form className="dialog-form" onSubmit={addProject}>
-            <label>نام پروژه<input required autoFocus value={projectForm.name} onChange={(event) => setProjectForm((current) => ({ ...current, name: event.target.value }))} placeholder="مثلاً ابزار مدیریت کارها" maxLength={128} /></label>
-            <label>توضیح کوتاه<input value={projectForm.description} onChange={(event) => setProjectForm((current) => ({ ...current, description: event.target.value }))} placeholder="این پروژه چه کاری انجام می‌دهد؟" maxLength={1000} /></label>
-            <label>زبان یا فناوری<input value={projectForm.language} onChange={(event) => setProjectForm((current) => ({ ...current, language: event.target.value }))} placeholder="مثلاً TypeScript" maxLength={64} /></label>
-            <div className="dialog-note"><ShieldCheck size={15} /> این مورد در پایگاه دادهٔ Appwrite و فقط برای حساب تو ذخیره می‌شود.</div>
-            <div className="dialog-actions"><button type="button" className="button button-secondary" onClick={() => setProjectDialog(false)}>انصراف</button><button className="button button-primary" type="submit"><Plus size={15} /> ذخیرهٔ پروژه</button></div>
+      {repoDialog && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setRepoDialog(false); }}>
+        <div className="form-dialog publish-dialog" role="dialog" aria-modal="true" aria-labelledby="repo-dialog-title">
+          <div className="dialog-heading"><div><span className="eyebrow">مخزن جدید</span><h2 id="repo-dialog-title">ساخت مخزن</h2></div><button className="icon-action" onClick={() => setRepoDialog(false)} aria-label="بستن"><X size={18}/></button></div>
+          <form className="dialog-form" onSubmit={createRepository}>
+            <label>نام مخزن<input autoFocus required value={repoForm.name} onChange={(event) => setRepoForm((current) => ({...current,name:event.target.value.replace(/[^A-Za-z0-9_.-]/g,"")}))} maxLength={100} placeholder="my-project" dir="ltr"/></label>
+            <label>توضیح<input value={repoForm.description} onChange={(event) => setRepoForm((current) => ({...current,description:event.target.value}))} maxLength={350} placeholder="توضیح کوتاه دربارهٔ پروژه"/></label>
+            <div className="publish-two-fields">
+              <label>دسترسی<select value={repoForm.visibility} onChange={(event) => setRepoForm((current) => ({...current,visibility:event.target.value}))}><option value="private">خصوصی</option><option value="public">عمومی</option></select></label>
+              <label>شاخهٔ اصلی<input dir="ltr" value={repoForm.defaultBranch} onChange={(event) => setRepoForm((current) => ({...current,defaultBranch:event.target.value}))} maxLength={100}/></label>
+            </div>
+            <label>قالب Gitignore <input value={repoForm.gitignore} onChange={(event) => setRepoForm((current) => ({...current,gitignore:event.target.value}))} placeholder="مثلاً Python" maxLength={80}/></label>
+            <label>مجوز <input value={repoForm.license} onChange={(event) => setRepoForm((current) => ({...current,license:event.target.value}))} placeholder="مثلاً MIT" maxLength={80}/></label>
+            <label className="repo-check"><input type="checkbox" checked={repoForm.initializeReadme} onChange={(event) => setRepoForm((current) => ({...current,initializeReadme:event.target.checked}))}/> ساخت README اولیه</label>
+            {repoError && <div className="inline-message"><CircleHelp size={15}/>{repoError}</div>}
+            <div className="dialog-note"><ShieldCheck size={15}/> مخزن روی زیرساخت Git اختصاصی IRAKODE ساخته می‌شود؛ دسترسی خصوصی به‌صورت پیش‌فرض فعال است.</div>
+            <div className="dialog-actions"><button type="button" className="button button-secondary" onClick={() => setRepoDialog(false)}>انصراف</button><button className="button button-primary" type="submit" disabled={repoLoading}>{repoLoading ? <LoaderCircle size={15} className="spin"/> : <Plus size={15}/>} ساخت مخزن</button></div>
+          </form>
+        </div>
+      </div>}
+
+      {issueDialog && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setIssueDialog(false); }}>
+        <div className="form-dialog" role="dialog" aria-modal="true" aria-labelledby="issue-dialog-title">
+          <div className="dialog-heading"><div><span className="eyebrow">پیگیری پروژه</span><h2 id="issue-dialog-title">Issue جدید</h2></div><button className="icon-action" onClick={() => setIssueDialog(false)} aria-label="بستن"><X size={18}/></button></div>
+          <form className="dialog-form" onSubmit={createRepositoryIssue}>
+            <label>عنوان<input required autoFocus value={issueForm.title} onChange={(event) => setIssueForm((current) => ({...current,title:event.target.value}))} maxLength={255}/></label>
+            <label>توضیحات<textarea rows={6} value={issueForm.body} onChange={(event) => setIssueForm((current) => ({...current,body:event.target.value}))} maxLength={20000}/></label>
+            <div className="dialog-actions"><button type="button" className="button button-secondary" onClick={() => setIssueDialog(false)}>انصراف</button><button className="button button-primary" type="submit" disabled={issueBusy}>{issueBusy ? <LoaderCircle size={15} className="spin"/> : <Plus size={15}/>} ثبت Issue</button></div>
           </form>
         </div>
       </div>}

@@ -551,3 +551,17 @@ body { font-size: 15px; }
   margin-top: 3px;
   color: #d9b879;
 }
+
+
+/* IRAKODE first-party repository space. */
+.repo-server-card { padding: 20px; margin-bottom: 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.repo-server-top { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+.repo-server-icon { width:44px; height:44px; display:grid; place-items:center; border-radius:10px; color:var(--accent-strong); background:var(--accent-soft); }
+.repo-server-top h2 { margin:3px 0 0; color:var(--text); font-size:17px; }
+.repo-server-status { margin-right:auto; padding:6px 9px; border-radius:6px; color:var(--amber); background:rgba(226,183,109,.10); font-size:11px; }
+.repo-server-card > p { max-width:860px; margin:15px 0; color:var(--muted); font-size:13px; line-height:2; }
+.repo-server-capabilities { display:flex; flex-wrap:wrap; gap:9px 18px; padding-top:13px; border-top:1px solid var(--line-soft); }
+.repo-server-capabilities span, .repo-server-note { display:inline-flex; align-items:center; gap:7px; color:var(--muted); font-size:11px; }
+.repo-server-capabilities svg { color:var(--green); }
+.repo-server-note { padding:10px 12px; border:1px solid var(--line-soft); border-radius:8px; }
+@media (max-width:560px) { .repo-server-card { padding:15px; } .repo-server-status { margin-right:0; } }

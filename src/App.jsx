@@ -233,9 +233,12 @@ export default function App() {
     initializeReadme: true, gitignore: "", license: ""
   });
   const [repositories, setRepositories] = useState([]);
+  const [exploreResults, setExploreResults] = useState([]);
+  const [repoMode, setRepoMode] = useState("mine");
   const [repoLoading, setRepoLoading] = useState(false);
   const [repoError, setRepoError] = useState("");
   const [repoSearch, setRepoSearch] = useState("");
+  const [starredRepos, setStarredRepos] = useState([]);
   const [selectedRepository, setSelectedRepository] = useState(null);
   const [repositoryDetail, setRepositoryDetail] = useState(null);
   const [repositoryBranches, setRepositoryBranches] = useState([]);
@@ -430,7 +433,7 @@ export default function App() {
   };
 
   const openRepository = async (repo) => {
-    const owner = repo.owner || repo.owner?.login;
+    const owner = typeof repo.owner === "string" ? repo.owner : repo.owner?.login || repo.owner?.username;
     const name = repo.name;
     if (!owner || !name) return;
     setSelectedRepository({ owner, name });
@@ -459,6 +462,34 @@ export default function App() {
       setRepositoryDetail(null);
     } finally {
       setRepositoryBusy(false);
+    }
+  };
+
+  const exploreRepositories = async (event) => {
+    event?.preventDefault?.();
+    setRepoLoading(true);
+    setRepoError("");
+    try {
+      const result = await platformApi.exploreRepositories(repoSearch.trim());
+      setExploreResults(result.repositories || []);
+    } catch (error) {
+      setRepoError(error.message);
+      setExploreResults([]);
+    } finally {
+      setRepoLoading(false);
+    }
+  };
+
+  const toggleRepositoryStar = async (repo, starred) => {
+    try {
+      if (starred) await platformApi.unstarRepository(repo.owner, repo.name);
+      else await platformApi.starRepository(repo.owner, repo.name);
+      setStarredRepos((items) => starred
+        ? items.filter((id) => id !== repo.id)
+        : [...items, repo.id]);
+      setToast(starred ? "ستاره برداشته شد." : "مخزن به علاقه‌مندی‌ها اضافه شد.");
+    } catch (error) {
+      setRepoError(error.message);
     }
   };
 

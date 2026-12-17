@@ -1090,6 +1090,8 @@ export default function App() {
           <>
             <div className="repo-file-toolbar">
               <div className="repo-branch-select"><GitBranch size={15}/><select value={repositoryBranch} onChange={(event) => changeRepositoryBranch(event.target.value)}>{repositoryBranches.map((branch) => <option key={branch.name} value={branch.name}>{branch.name}</option>)}</select></div>
+              <button className="button button-secondary button-small" onClick={() => {setBranchForm({branchName:"",oldBranchName:repositoryBranch});setBranchDialog(true);}}><GitBranch size={14}/> شاخهٔ تازه</button>
+              <button className="button button-primary button-small" onClick={beginCreateRepositoryFile}><Plus size={14}/> فایل جدید</button>
               <span dir="ltr">{repositoryPath || "/"}</span>
               {repositoryPath && <button className="text-button" onClick={async () => {
                 const parent = repositoryPath.split("/").slice(0,-1).join("/");
@@ -1104,7 +1106,7 @@ export default function App() {
             </div>
             {repositoryFile ? (
               <div className="repo-file-viewer">
-                <div><span><FileCode2 size={15}/>{repositoryFile.path || repositoryFile.name}</span><button className="button button-secondary button-small" onClick={() => setRepositoryFile(null)}>بازگشت به فایل‌ها</button></div>
+                <div><span><FileCode2 size={15}/>{repositoryFile.path || repositoryFile.name}</span><div className="repo-inline-actions"><button className="button button-secondary button-small" onClick={() => beginEditRepositoryFile(repositoryFile)}><Code2 size={13}/> ویرایش</button><button className="button button-secondary button-small" onClick={() => setRepositoryFile(null)}>بازگشت</button></div></div>
                 <pre dir="ltr">{repositoryFile.text}</pre>
               </div>
             ) : repositoryFiles.length ? (
@@ -1130,7 +1132,10 @@ export default function App() {
           </div>
         )}
         {!repositoryBusy && repositoryTab === "pulls" && (
-          <div className="repo-event-list">{repositoryPulls.length ? repositoryPulls.map((pull) => <article key={pull.id}><span className="repo-event-icon"><GitPullRequest size={17}/></span><div><strong>#{pull.number} {pull.title}</strong><small>{pull.state} · {pull.user?.login || "Developer"}</small></div></article>) : <EmptyState icon={GitPullRequest} title="Pull Requestی وجود ندارد" description="شاخه‌های تغییر را از Git Push کن؛ سپس می‌توانی درخواست ادغام ایجاد کنی."/>}</div>
+          <div className="repo-events">
+            <div className="repo-events-heading"><strong>درخواست‌های ادغام</strong><button className="button button-primary button-small" onClick={() => {setPullForm({title:"",head:"",base:repositoryBranch,body:""});setPullDialog(true);}}><GitPullRequest size={14}/> درخواست تازه</button></div>
+            <div className="repo-event-list">{repositoryPulls.length ? repositoryPulls.map((pull) => <article key={pull.id}><span className="repo-event-icon"><GitPullRequest size={17}/></span><div><strong>#{pull.number} {pull.title}</strong><small>{pull.state} · {pull.user?.login || "Developer"}</small></div></article>) : <EmptyState icon={GitPullRequest} title="Pull Requestی وجود ندارد" description="شاخهٔ کاری بساز و پس از Push تغییرات، درخواست ادغام ایجاد کن."/>}</div>
+          </div>
         )}
         {!repositoryBusy && repositoryTab === "releases" && (
           <div className="repo-event-list">{repositoryReleases.length ? repositoryReleases.map((release) => <article key={release.id}><span className="repo-event-icon"><Tag size={17}/></span><div><strong>{release.name || release.tag_name}</strong><small>{release.tag_name} · {formatDate(release.published_at || release.created_at)}</small></div></article>) : <EmptyState icon={Tag} title="انتشاری منتشر نشده" description="نسخه‌های پایدار پروژه پس از ایجاد Release در اینجا دیده می‌شوند."/>}</div>
@@ -1418,6 +1423,45 @@ export default function App() {
             <label>عنوان<input required autoFocus value={issueForm.title} onChange={(event) => setIssueForm((current) => ({...current,title:event.target.value}))} maxLength={255}/></label>
             <label>توضیحات<textarea rows={6} value={issueForm.body} onChange={(event) => setIssueForm((current) => ({...current,body:event.target.value}))} maxLength={20000}/></label>
             <div className="dialog-actions"><button type="button" className="button button-secondary" onClick={() => setIssueDialog(false)}>انصراف</button><button className="button button-primary" type="submit" disabled={issueBusy}>{issueBusy ? <LoaderCircle size={15} className="spin"/> : <Plus size={15}/>} ثبت Issue</button></div>
+          </form>
+        </div>
+      </div>}
+
+      {fileDialog && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setFileDialog(false); }}>
+        <div className="form-dialog repo-file-dialog" role="dialog" aria-modal="true" aria-labelledby="repo-file-dialog-title">
+          <div className="dialog-heading"><div><span className="eyebrow">{fileForm.sha ? "ثبت تغییر" : "فایل تازه"}</span><h2 id="repo-file-dialog-title">{fileForm.sha ? "ویرایش فایل و Commit" : "ایجاد فایل و Commit"}</h2></div><button className="icon-action" onClick={() => setFileDialog(false)} aria-label="بستن"><X size={18}/></button></div>
+          <form className="dialog-form" onSubmit={saveRepositoryFile}>
+            <label>مسیر فایل<input dir="ltr" required value={fileForm.path} onChange={(event) => {setFileForm((current) => ({...current,path:event.target.value}));setFileEditorName(event.target.value.split("/").pop() || "main.py");}} placeholder="src/main.py"/></label>
+            <label>پیام Commit<input required value={fileForm.message} onChange={(event) => setFileForm((current) => ({...current,message:event.target.value}))} maxLength={180}/></label>
+            <CodeWorkspace value={fileForm.content} onChange={(content) => setFileForm((current) => ({...current,content}))} language={fileEditorLanguage} onLanguageChange={setFileEditorLanguage} fileName={fileEditorName} onFileNameChange={(name) => {setFileEditorName(name);setFileForm((current) => ({...current,path:current.path.includes("/") ? current.path.split("/").slice(0,-1).concat(name).join("/") : name}));}} />
+            <div className="dialog-note"><GitCommitHorizontal size={15}/> با ذخیره، یک Commit واقعی روی شاخهٔ {repositoryBranch} ثبت می‌شود.</div>
+            <div className="dialog-actions"><button type="button" className="button button-secondary" onClick={() => setFileDialog(false)}>انصراف</button><button className="button button-primary" type="submit" disabled={fileBusy || !fileForm.path.trim()}>{fileBusy ? <LoaderCircle size={15} className="spin"/> : <GitCommitHorizontal size={15}/>} ثبت Commit</button></div>
+          </form>
+        </div>
+      </div>}
+
+      {branchDialog && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setBranchDialog(false); }}>
+        <div className="form-dialog" role="dialog" aria-modal="true" aria-labelledby="branch-dialog-title">
+          <div className="dialog-heading"><div><span className="eyebrow">شاخهٔ Git</span><h2 id="branch-dialog-title">ساخت شاخه</h2></div><button className="icon-action" onClick={() => setBranchDialog(false)} aria-label="بستن"><X size={18}/></button></div>
+          <form className="dialog-form" onSubmit={createRepositoryBranch}>
+            <label>نام شاخهٔ جدید<input required dir="ltr" value={branchForm.branchName} onChange={(event) => setBranchForm((current) => ({...current,branchName:event.target.value}))} placeholder="feature/new-page"/></label>
+            <label>ساخت از شاخه<select dir="ltr" value={branchForm.oldBranchName} onChange={(event) => setBranchForm((current) => ({...current,oldBranchName:event.target.value}))}>{repositoryBranches.map((branch) => <option key={branch.name} value={branch.name}>{branch.name}</option>)}</select></label>
+            <div className="dialog-actions"><button type="button" className="button button-secondary" onClick={() => setBranchDialog(false)}>انصراف</button><button className="button button-primary" type="submit" disabled={branchBusy}>{branchBusy ? <LoaderCircle size={15} className="spin"/> : <GitBranch size={15}/>} ساخت شاخه</button></div>
+          </form>
+        </div>
+      </div>}
+
+      {pullDialog && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setPullDialog(false); }}>
+        <div className="form-dialog" role="dialog" aria-modal="true" aria-labelledby="pull-dialog-title">
+          <div className="dialog-heading"><div><span className="eyebrow">همکاری روی کد</span><h2 id="pull-dialog-title">درخواست ادغام</h2></div><button className="icon-action" onClick={() => setPullDialog(false)} aria-label="بستن"><X size={18}/></button></div>
+          <form className="dialog-form" onSubmit={createRepositoryPullRequest}>
+            <label>عنوان<input required value={pullForm.title} onChange={(event) => setPullForm((current) => ({...current,title:event.target.value}))} maxLength={255}/></label>
+            <div className="publish-two-fields">
+              <label>شاخهٔ مبدأ<select dir="ltr" value={pullForm.head} onChange={(event) => setPullForm((current) => ({...current,head:event.target.value}))}><option value="">انتخاب شاخه</option>{repositoryBranches.map((branch) => <option key={branch.name} value={branch.name}>{branch.name}</option>)}</select></label>
+              <label>شاخهٔ مقصد<select dir="ltr" value={pullForm.base} onChange={(event) => setPullForm((current) => ({...current,base:event.target.value}))}>{repositoryBranches.map((branch) => <option key={branch.name} value={branch.name}>{branch.name}</option>)}</select></label>
+            </div>
+            <label>توضیحات<textarea rows={5} value={pullForm.body} onChange={(event) => setPullForm((current) => ({...current,body:event.target.value}))} maxLength={20000}/></label>
+            <div className="dialog-actions"><button type="button" className="button button-secondary" onClick={() => setPullDialog(false)}>انصراف</button><button className="button button-primary" type="submit" disabled={pullBusy || !pullForm.head || pullForm.head === pullForm.base}>{pullBusy ? <LoaderCircle size={15} className="spin"/> : <GitPullRequest size={15}/>} ایجاد درخواست</button></div>
           </form>
         </div>
       </div>}

@@ -3,32 +3,32 @@ import { account, functions, APPWRITE_CONFIG, tablesDB, Query } from "./appwrite
 const FUNCTION_ID = APPWRITE_CONFIG.apiFunctionId;
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function createExecution(path, options = {}, jwt, asyncExecution = false) {
+async function createExecution(path, options = {}, asyncExecution = false) {
   return functions.createExecution({
     functionId: FUNCTION_ID,
     body: options.body === undefined ? "{}" : JSON.stringify(options.body),
     async: asyncExecution,
     path,
     method: options.method || "GET",
+    // Appwrite injects x-appwrite-user-id and x-appwrite-user-jwt
+    // from the authenticated SDK session. Reserved x-appwrite-* headers
+    // must never be supplied as custom execution headers.
     headers: {
-      "Content-Type": "application/json",
-      "x-appwrite-user-jwt": jwt,
-      ...(options.headers || {})
+      "Content-Type": "application/json"
     }
   });
 }
 
 async function request(path, options = {}) {
-  let jwt;
   try {
-    jwt = (await account.createJWT()).jwt;
+    await account.get();
   } catch {
     throw new Error("نشست حساب منقضی شده است؛ دوباره وارد IRAKODE شو.");
   }
 
   let execution;
   try {
-    execution = await createExecution(path, options, jwt, false);
+    execution = await createExecution(path, options, false);
   } catch (cause) {
     const error = new Error(
       cause?.message || "ارتباط با Function بک‌اند IRAKODE در Appwrite برقرار نشد."
@@ -60,13 +60,9 @@ function readExecutionResponse(execution) {
 }
 
 async function judgeSubmission(challengeId, language, code) {
-  let jwt;
   let user;
   try {
-    [jwt, user] = await Promise.all([
-      account.createJWT().then((result) => result.jwt),
-      account.get()
-    ]);
+    user = await account.get();
   } catch {
     throw new Error("نشست حساب منقضی شده است؛ دوباره وارد IRAKODE شو.");
   }
@@ -76,7 +72,7 @@ async function judgeSubmission(challengeId, language, code) {
     execution = await createExecution("/api/judge/submit", {
       method: "POST",
       body: { challengeId, language, code }
-    }, jwt, true);
+    }, true);
   } catch (cause) {
     const error = new Error(cause?.message || "ارسال پاسخ برای داوری انجام نشد.");
     error.code = cause?.type || "JUDGE_START_FAILED";

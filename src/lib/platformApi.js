@@ -4,18 +4,22 @@ const FUNCTION_ID = APPWRITE_CONFIG.apiFunctionId;
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function createExecution(path, options = {}, jwt, asyncExecution = false) {
+  const requestBody =
+    options.body && typeof options.body === "object" && !Array.isArray(options.body)
+      ? { ...options.body, _authJwt: jwt }
+      : { _authJwt: jwt };
+
   return functions.createExecution({
     functionId: FUNCTION_ID,
-    body: options.body === undefined ? "{}" : JSON.stringify(options.body),
+    body: JSON.stringify(requestBody),
     async: asyncExecution,
     // Appwrite Web SDK v30 names the execution request path "xpath".
     xpath: path,
     method: options.method || "GET",
-    // x-appwrite-* is reserved and cannot be sent as a custom header.
-    // The PHP API accepts a standard Bearer token through Authorization.
+    // Appwrite reserves Authorization and x-appwrite-* in Function
+    // custom headers. The backend extracts _authJwt from the JSON body.
     headers: {
-      "Content-Type": "application/json",
-      Authorization: "Bearer " + jwt
+      "Content-Type": "application/json"
     }
   });
 }
@@ -105,8 +109,6 @@ async function judgeSubmission(challengeId, language, code) {
     throw new Error(current.errors || "اجرای داوری در Appwrite با خطا پایان یافت.");
   }
 
-  // Async Function executions do not retain their response body. The PHP
-  // Function stores the completed verdict in the user's private submissions.
   const stored = await tablesDB.listRows({
     databaseId: APPWRITE_CONFIG.databaseId,
     tableId: "submissions",

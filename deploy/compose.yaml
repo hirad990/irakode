@@ -4,8 +4,8 @@ services:
     image: caddy:2
     restart: unless-stopped
     environment:
-      APP_DOMAIN: \${APP_DOMAIN}
-      GIT_DOMAIN: \${GIT_DOMAIN}
+      APP_DOMAIN: ${APP_DOMAIN}
+      GIT_DOMAIN: ${GIT_DOMAIN}
     ports:
       - "80:80"
       - "443:443"
@@ -34,21 +34,21 @@ services:
     env_file: .env
     environment:
       PORT: 4100
-      APPWRITE_ENDPOINT: \${APPWRITE_ENDPOINT}
-      APPWRITE_PROJECT_ID: \${APPWRITE_PROJECT_ID}
-      APPWRITE_API_KEY: \${APPWRITE_API_KEY}
+      APPWRITE_ENDPOINT: ${APPWRITE_ENDPOINT}
+      APPWRITE_PROJECT_ID: ${APPWRITE_PROJECT_ID}
+      APPWRITE_API_KEY: ${APPWRITE_API_KEY}
       APPWRITE_DATABASE_ID: irakode
       APPWRITE_GIT_IDENTITIES_TABLE: git_identities
       APPWRITE_CHALLENGE_TESTS_TABLE: challenge_test_cases
       APPWRITE_SUBMISSIONS_TABLE: submissions
       APPWRITE_PUBLISHED_TABLE: published_content
-      GIT_IDENTITY_ENCRYPTION_KEY: \${GIT_IDENTITY_ENCRYPTION_KEY}
+      GIT_IDENTITY_ENCRYPTION_KEY: ${GIT_IDENTITY_ENCRYPTION_KEY}
       FORGEJO_INTERNAL_URL: http://forgejo:3000
-      FORGEJO_PUBLIC_URL: https://\${GIT_DOMAIN}
-      FORGEJO_ADMIN_TOKEN: \${FORGEJO_ADMIN_TOKEN}
+      FORGEJO_PUBLIC_URL: https://${GIT_DOMAIN}
+      FORGEJO_ADMIN_TOKEN: ${FORGEJO_ADMIN_TOKEN}
       JUDGE0_URL: http://judge0-server:2358
-      JUDGE0_AUTH_TOKEN: \${JUDGE0_AUTH_TOKEN}
-      CORS_ORIGINS: \${CORS_ORIGINS:-https://\${APP_DOMAIN}}
+      JUDGE0_AUTH_TOKEN: ${JUDGE0_AUTH_TOKEN}
+      CORS_ORIGINS: ${CORS_ORIGINS:-https://${APP_DOMAIN}}
       MAX_JUDGE_CASES: 25
       JUDGE_TIMEOUT_MS: 45000
       JUDGE_CPU_SECONDS: 2
@@ -62,10 +62,10 @@ services:
     environment:
       USER_UID: 1000
       USER_GID: 1000
-      FORGEJO__server__DOMAIN: \${GIT_DOMAIN}
-      FORGEJO__server__ROOT_URL: https://\${GIT_DOMAIN}/
+      FORGEJO__server__DOMAIN: ${GIT_DOMAIN}
+      FORGEJO__server__ROOT_URL: https://${GIT_DOMAIN}/
       FORGEJO__server__HTTP_PORT: 3000
-      FORGEJO__server__SSH_DOMAIN: \${GIT_DOMAIN}
+      FORGEJO__server__SSH_DOMAIN: ${GIT_DOMAIN}
       FORGEJO__server__SSH_PORT: 2222
       FORGEJO__server__START_SSH_SERVER: "true"
       FORGEJO__service__DISABLE_REGISTRATION: "true"
@@ -109,7 +109,7 @@ services:
     environment:
       POSTGRES_DB: judge0
       POSTGRES_USER: judge0
-      POSTGRES_PASSWORD: \${JUDGE0_POSTGRES_PASSWORD}
+      POSTGRES_PASSWORD: ${JUDGE0_POSTGRES_PASSWORD}
     volumes:
       - judge0_postgres:/var/lib/postgresql/data
     networks: [irakode]

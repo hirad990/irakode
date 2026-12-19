@@ -1,17 +1,9 @@
 import { account } from "./appwrite";
 
-const API_BASE_URL = String(import.meta.env.VITE_API_BASE_URL || "").trim().replace(/\/+$/, "");
+const API_BASE_URL = String(import.meta.env.VITE_API_BASE_URL || "https://irakode-api.fra.appwrite.run").trim().replace(/\/+$/, "");
 const IS_GITHUB_PAGES = typeof window !== "undefined" && /(^|\.)github\.io$/i.test(window.location.hostname);
 
 async function request(path, options = {}) {
-  if (!API_BASE_URL && IS_GITHUB_PAGES) {
-    const error = new Error(
-      "آدرس بک‌اند IRAKODE تنظیم نشده است. در GitHub → Settings → Secrets and variables → Actions → Variables، متغیر VITE_API_BASE_URL را با آدرس اصلی سرور API (مثلاً https://api.example.com، بدون /api) بساز و سایت را دوباره منتشر کن."
-    );
-    error.code = "API_BASE_URL_MISSING";
-    throw error;
-  }
-
   let jwt;
   try {
     const session = await account.createJWT();

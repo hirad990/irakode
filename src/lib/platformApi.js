@@ -17,7 +17,7 @@ async function request(path, options = {}) {
       functionId: FUNCTION_ID,
       body: options.body === undefined ? "" : JSON.stringify(options.body),
       async: false,
-      xpath: path,
+      path,
       method: options.method || "GET",
       headers: {
         "Content-Type": "application/json",

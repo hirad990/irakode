@@ -4,15 +4,20 @@ const FUNCTION_ID = APPWRITE_CONFIG.apiFunctionId;
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function createExecution(path, options = {}, asyncExecution = false) {
+  // Explicitly forward the signed-in user's short-lived JWT in an allowed header.
+  // Never send x-appwrite-* as a custom header; Appwrite reserves that namespace.
+  const { jwt } = await account.createJWT();
+  if (!jwt) throw new Error("توکن احراز هویت از Appwrite دریافت نشد؛ دوباره وارد شو.");
   return functions.createExecution({
     functionId: FUNCTION_ID,
     body: options.body === undefined ? "{}" : JSON.stringify(options.body),
     async: asyncExecution,
-    // Appwrite Web SDK v30 uses xpath for the execution request path.
-    // Authenticated users' JWT is injected by Appwrite for execute: users.
     xpath: path,
     method: options.method || "GET",
-    headers: { "Content-Type": "application/json" }
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": "Bearer " + jwt
+    }
   });
 }
 

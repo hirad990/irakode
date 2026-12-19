@@ -1,7 +1,6 @@
-import { account } from "./appwrite";
+import { account, functions, APPWRITE_CONFIG } from "./appwrite";
 
-const API_BASE_URL = String(import.meta.env.VITE_API_BASE_URL || "https://irakode-api.fra.appwrite.run").trim().replace(/\/+$/, "");
-const IS_GITHUB_PAGES = typeof window !== "undefined" && /(^|\.)github\.io$/i.test(window.location.hostname);
+const FUNCTION_ID = APPWRITE_CONFIG.apiFunctionId;
 
 async function request(path, options = {}) {
   let jwt;
@@ -12,31 +11,44 @@ async function request(path, options = {}) {
     throw new Error("نشست حساب منقضی شده است؛ دوباره وارد IRAKODE شو.");
   }
 
-  let response;
+  let execution;
   try {
-    response = await fetch(API_BASE_URL + path, {
+    execution = await functions.createExecution({
+      functionId: FUNCTION_ID,
+      body: options.body === undefined ? "" : JSON.stringify(options.body),
+      async: false,
+      xpath: path,
       method: options.method || "GET",
       headers: {
-        "Accept": "application/json",
         "Content-Type": "application/json",
-        "Authorization": "Bearer " + jwt,
+        "x-appwrite-user-jwt": jwt,
         ...(options.headers || {})
-      },
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
-      cache: "no-store"
+      }
     });
-  } catch {
-    throw new Error("سرور IRAKODE در دسترس نیست. آدرس API و اتصال سرور را بررسی کن.");
+  } catch (cause) {
+    const error = new Error(
+      cause?.message || "ارتباط با Function بک‌اند IRAKODE در Appwrite برقرار نشد."
+    );
+    error.code = cause?.type || "APPWRITE_FUNCTION_REQUEST_FAILED";
+    error.status = cause?.code;
+    throw error;
   }
 
+  const status = Number(execution?.responseStatusCode || 0);
   let payload = {};
-  try { payload = await response.json(); } catch {}
-  if (!response.ok) {
+  try {
+    payload = execution?.responseBody ? JSON.parse(execution.responseBody) : {};
+  } catch {
+    payload = { message: String(execution?.responseBody || "") };
+  }
+
+  if (status < 200 || status >= 300) {
     const error = new Error(payload.message || "درخواست به سرور IRAKODE انجام نشد.");
-    error.status = response.status;
+    error.status = status || 500;
     error.code = payload.error || "API_ERROR";
     throw error;
   }
+
   return payload;
 }
 
@@ -44,7 +56,7 @@ const repoPath = (owner, repo) =>
   "/api/git/repos/" + encodeURIComponent(owner) + "/" + encodeURIComponent(repo);
 
 export const platformApi = Object.freeze({
-  baseUrl: API_BASE_URL,
+  baseUrl: APPWRITE_CONFIG.endpoint + "/functions/" + FUNCTION_ID + "/executions",
   listRepositories: () => request("/api/git/repos"),
   exploreRepositories: (query = "") => request("/api/git/explore?q=" + encodeURIComponent(query)),
   starRepository: (owner, repo) => request(repoPath(owner, repo) + "/star", { method: "PUT" }),

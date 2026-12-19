@@ -3,32 +3,34 @@ import { account, functions, APPWRITE_CONFIG, tablesDB, Query } from "./appwrite
 const FUNCTION_ID = APPWRITE_CONFIG.apiFunctionId;
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function createExecution(path, options = {}, asyncExecution = false) {
+async function createExecution(path, options = {}, jwt, asyncExecution = false) {
   return functions.createExecution({
     functionId: FUNCTION_ID,
     body: options.body === undefined ? "{}" : JSON.stringify(options.body),
     async: asyncExecution,
-    path,
+    // Appwrite Web SDK v30 names the execution request path "xpath".
+    xpath: path,
     method: options.method || "GET",
-    // Appwrite injects x-appwrite-user-id and x-appwrite-user-jwt
-    // from the authenticated SDK session. Reserved x-appwrite-* headers
-    // must never be supplied as custom execution headers.
+    // x-appwrite-* is reserved and cannot be sent as a custom header.
+    // The PHP API accepts a standard Bearer token through Authorization.
     headers: {
-      "Content-Type": "application/json"
+      "Content-Type": "application/json",
+      Authorization: "Bearer " + jwt
     }
   });
 }
 
 async function request(path, options = {}) {
+  let jwt;
   try {
-    await account.get();
+    jwt = (await account.createJWT()).jwt;
   } catch {
     throw new Error("نشست حساب منقضی شده است؛ دوباره وارد IRAKODE شو.");
   }
 
   let execution;
   try {
-    execution = await createExecution(path, options, false);
+    execution = await createExecution(path, options, jwt, false);
   } catch (cause) {
     const error = new Error(
       cause?.message || "ارتباط با Function بک‌اند IRAKODE در Appwrite برقرار نشد."
@@ -60,9 +62,13 @@ function readExecutionResponse(execution) {
 }
 
 async function judgeSubmission(challengeId, language, code) {
+  let jwt;
   let user;
   try {
-    user = await account.get();
+    [jwt, user] = await Promise.all([
+      account.createJWT().then((result) => result.jwt),
+      account.get()
+    ]);
   } catch {
     throw new Error("نشست حساب منقضی شده است؛ دوباره وارد IRAKODE شو.");
   }
@@ -72,7 +78,7 @@ async function judgeSubmission(challengeId, language, code) {
     execution = await createExecution("/api/judge/submit", {
       method: "POST",
       body: { challengeId, language, code }
-    }, true);
+    }, jwt, true);
   } catch (cause) {
     const error = new Error(cause?.message || "ارسال پاسخ برای داوری انجام نشد.");
     error.code = cause?.type || "JUDGE_START_FAILED";

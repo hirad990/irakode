@@ -1,30 +1,34 @@
-import { account, functions, APPWRITE_CONFIG } from "./appwrite";
+import { account, functions, APPWRITE_CONFIG, tablesDB, Query } from "./appwrite";
 
 const FUNCTION_ID = APPWRITE_CONFIG.apiFunctionId;
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function createExecution(path, options = {}, jwt, asyncExecution = false) {
+  return functions.createExecution({
+    functionId: FUNCTION_ID,
+    body: options.body === undefined ? "{}" : JSON.stringify(options.body),
+    async: asyncExecution,
+    path,
+    method: options.method || "GET",
+    headers: {
+      "Content-Type": "application/json",
+      "x-appwrite-user-jwt": jwt,
+      ...(options.headers || {})
+    }
+  });
+}
 
 async function request(path, options = {}) {
   let jwt;
   try {
-    const session = await account.createJWT();
-    jwt = session.jwt;
+    jwt = (await account.createJWT()).jwt;
   } catch {
     throw new Error("نشست حساب منقضی شده است؛ دوباره وارد IRAKODE شو.");
   }
 
   let execution;
   try {
-    execution = await functions.createExecution({
-      functionId: FUNCTION_ID,
-      body: options.body === undefined ? "" : JSON.stringify(options.body),
-      async: false,
-      path,
-      method: options.method || "GET",
-      headers: {
-        "Content-Type": "application/json",
-        "x-appwrite-user-jwt": jwt,
-        ...(options.headers || {})
-      }
-    });
+    execution = await createExecution(path, options, jwt, false);
   } catch (cause) {
     const error = new Error(
       cause?.message || "ارتباط با Function بک‌اند IRAKODE در Appwrite برقرار نشد."
@@ -34,6 +38,10 @@ async function request(path, options = {}) {
     throw error;
   }
 
+  return readExecutionResponse(execution);
+}
+
+function readExecutionResponse(execution) {
   const status = Number(execution?.responseStatusCode || 0);
   let payload = {};
   try {
@@ -48,8 +56,76 @@ async function request(path, options = {}) {
     error.code = payload.error || "API_ERROR";
     throw error;
   }
-
   return payload;
+}
+
+async function judgeSubmission(challengeId, language, code) {
+  let jwt;
+  let user;
+  try {
+    [jwt, user] = await Promise.all([
+      account.createJWT().then((result) => result.jwt),
+      account.get()
+    ]);
+  } catch {
+    throw new Error("نشست حساب منقضی شده است؛ دوباره وارد IRAKODE شو.");
+  }
+
+  let execution;
+  try {
+    execution = await createExecution("/api/judge/submit", {
+      method: "POST",
+      body: { challengeId, language, code }
+    }, jwt, true);
+  } catch (cause) {
+    const error = new Error(cause?.message || "ارسال پاسخ برای داوری انجام نشد.");
+    error.code = cause?.type || "JUDGE_START_FAILED";
+    throw error;
+  }
+
+  const executionId = execution?.$id;
+  if (!executionId) throw new Error("شناسهٔ اجرای داوری از Appwrite دریافت نشد.");
+
+  const deadline = Date.now() + 180000;
+  let current = execution;
+  while (!["completed", "failed", "canceled"].includes(String(current?.status || ""))) {
+    if (Date.now() >= deadline) {
+      throw new Error("داوری بیش از حد طول کشید؛ وضعیت اجرا در Appwrite قابل بررسی است.");
+    }
+    await wait(800);
+    current = await functions.getExecution({
+      functionId: FUNCTION_ID,
+      executionId
+    });
+  }
+
+  if (current.status !== "completed") {
+    throw new Error(current.errors || "اجرای داوری در Appwrite با خطا پایان یافت.");
+  }
+
+  // Async Function executions do not retain their response body. The PHP
+  // Function stores the completed verdict in the user's private submissions.
+  const stored = await tablesDB.listRows({
+    databaseId: APPWRITE_CONFIG.databaseId,
+    tableId: "submissions",
+    queries: [
+      Query.equal("userId", user.$id),
+      Query.equal("challengeId", challengeId),
+      Query.orderDesc("$createdAt"),
+      Query.limit(20)
+    ]
+  });
+  const row = (stored.rows || []).find((item) => item.code === code);
+  if (!row) {
+    throw new Error("اجرای داوری تمام شد، اما نتیجهٔ متناظر در سوابق ارسال پیدا نشد.");
+  }
+
+  let details = {};
+  try { details = JSON.parse(row.notes || "{}"); } catch {}
+  if (!details.verdict) {
+    throw new Error("نتیجهٔ داوری در قالب مورد انتظار ذخیره نشده است.");
+  }
+  return { result: details };
 }
 
 const repoPath = (owner, repo) =>
@@ -92,8 +168,5 @@ export const platformApi = Object.freeze({
     request("/api/challenges/" + encodeURIComponent(challengeId) + "/tests", {
       method: "POST", body: { testCases }
     }),
-  submitForJudging: (challengeId, language, code) =>
-    request("/api/judge/submit", {
-      method: "POST", body: { challengeId, language, code }
-    })
+  submitForJudging: judgeSubmission
 });

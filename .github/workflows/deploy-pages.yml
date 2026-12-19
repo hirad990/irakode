@@ -29,7 +29,7 @@ jobs:
 
       - name: ساخت نسخهٔ مخصوص GitHub Pages
         env:
-          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+          VITE_API_BASE_URL: https://irakode-api.fra.appwrite.run
         run: npm run build
 
       - name: تنظیم GitHub Pages

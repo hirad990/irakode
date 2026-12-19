@@ -24,6 +24,12 @@ jobs:
         with:
           node-version: 22
 
+      - name: بررسی سلامت API در Appwrite
+        run: |
+          response="$(curl --fail --silent --show-error https://irakode-api.fra.appwrite.run/healthz)"
+          echo "$response"
+          echo "$response" | grep -q '"ok":true'
+
       - name: نصب وابستگی‌ها
         run: npm install
 

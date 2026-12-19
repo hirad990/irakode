@@ -24,18 +24,10 @@ jobs:
         with:
           node-version: 22
 
-      - name: بررسی سلامت API در Appwrite
-        run: |
-          response="$(curl --fail --silent --show-error https://irakode-api.fra.appwrite.run/healthz)"
-          echo "$response"
-          echo "$response" | grep -q '"ok":true'
-
       - name: نصب وابستگی‌ها
         run: npm install
 
       - name: ساخت نسخهٔ مخصوص GitHub Pages
-        env:
-          VITE_API_BASE_URL: https://irakode-api.fra.appwrite.run
         run: npm run build
 
       - name: تنظیم GitHub Pages
